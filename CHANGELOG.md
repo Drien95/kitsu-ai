@@ -4,6 +4,12 @@ Les versions les plus récentes en premier. Les versions 1.x à 3.x sont résum�
 
 ---
 
+## 5.65.1
+
+- **Launcher bloqué sur « Vérification du moteur du jeu… »** après une mise à jour du jeu : la vérification s'arrête au bout de 3 minutes et garde le moteur déjà présent ; l'écran montre ce qu'elle fait (fichier en cours, nouvel essai).
+- **Écran de démarrage en 3 étapes avec barres** (maquette validée) : mise à jour de KitsuAI (pourcentage et Mo), moteur du jeu (fichiers reçus sur le total, fichier en cours), serveur local.
+- **Mise à jour de KitsuAI cherchée avant le démarrage du serveur** (avant : seulement après, donc jamais si le démarrage bloquait). Si elle existe, elle se télécharge, puis KitsuAI s'installe et se rouvre tout seul (« redémarrage dans 3 s ») : plus besoin de fermer et rouvrir. Sans réponse en 10 s, le démarrage continue.
+
 ## 5.65.0
 
 Marché, rush niveau 100 et boost (règles du moteur V2 lues le 28/11).
