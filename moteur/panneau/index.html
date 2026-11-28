@@ -1920,6 +1920,10 @@ function chxTps(k, t) { CHX[k].t = t; chxSave(); chxMaj(k); }
 // 5.63 : palier de Transcendance du calcul ('' = ton palier, lu dans ta sauvegarde) et trios que la limite de puissance accepte.
 function chxPal(k, v) { CHX[k].pal = v; chxSave(); chxMaj(k); }
 const chxPalier = (k, P) => { const pu = P?.puissance; if (!pu) return null; const v = CHX[k].pal; return v === '' || v == null ? pu.palier : +v; };
+// 5.68.3 : sous-titre de « Trios à tester » : autorisés par la limite de puissance sur le total, ou pourquoi la limite n'est pas lue.
+const chxTriosSous = (k, P) => { const pu = P?.puissance, tot = C3n(chxCartes(k, P)), n = chxPalier(k, P), v = pu?.paliers?.[n]?.ok?.[chxRaretes(k, P).join(',')];
+  if (!pu) return 'toutes les combinaisons de 3 : limite de puissance non lue (moteur du jeu d’avant la V2 ? mets-le à jour dans Calculs)';
+  return Number.isFinite(v) ? `autorisés à ${pu.paliers[n].plafond} points, sur ${Math.round(tot).toLocaleString('fr-FR')} combinaisons` : 'toutes les combinaisons de 3'; };
 const chxTriosOk = (k, P) => { const pu = P?.puissance, n = chxPalier(k, P), key = chxRaretes(k, P).join(','); const v = pu?.paliers?.[n]?.ok?.[key]; return Number.isFinite(v) ? v : C3n(chxCartes(k, P)); };
 const chxRaretes = (k, P) => RARS.filter(r => CHX[k].on[r] && P?.parRarete?.[r]);
 const chxCartes = (k, P) => chxRaretes(k, P).reduce((a, r) => a + P.parRarete[r], 0);
@@ -1981,7 +1985,7 @@ async function campPrev(local) {
   const total = direct ? sDirect : s1 + sSuite + sFinale + mCand + sCamp + b * 60, R = chxRender('c3', P, total), n = x => Math.round(x).toLocaleString('fr-FR');
   CP.est = { total, fin: R.fin, T, pause: R.pause };
   setH('c3prev', tile('Cartes', fmt(chxCartes('c3', P)), chxRaretes('c3', P).join(', ') || 'aucune')
-    + tile('Trios à tester', n(T), 'toutes les combinaisons de 3')
+    + tile('Trios à tester', n(T), chxTriosSous('c3', P))
     + tile('Déjà en mémoire', P.journalOctets ? (P.journalOctets / 1048576).toFixed(0) + ' Mo' : 'rien', P.journalOctets ? 'ces combats ne sont pas rejoués' : 'premier calcul sur ce PC')
     + (nV ? tile('Validés en jeu', n(nV), `jamais rejoués, ${n(parTrio)} combats restants`, 'ok') : '')
     + (direct ? tile('Méthode', 'Recherche directe', 'peu de combats restants : chacun cherché sur tous tes trios, sans course') : tile('1er tour', dCourt(s1), `à ${n(vit)} combats/s${D?.vitesse ? ', vitesse de ton dernier calcul' : ''}`))
@@ -2467,7 +2471,7 @@ async function twPrev(local) {
   const raison = { patch: 'patch du jeu depuis : tout est refait', ia: 'IA changée depuis : tout est refait', autreMode: 'rien encore pour ces niveaux', vide: 'premier calcul sur ce PC' }[P.etatJournal];
   const tile = (k, v, sub, c = '') => `<div class="tile ${c}"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`;
   setH('twPrev', tile('Cartes', fmt(chxCartes('tw', P)), chxRaretes('tw', P).join(', ') || 'aucune')
-    + tile('Trios à tester', n(T), 'toutes les combinaisons de 3')
+    + tile('Trios à tester', n(T), chxTriosSous('tw', P))
     + tile('Montées à simuler', n(aSim), '1re manche : une par trio absent du journal')
     + tile('Reprises du journal', P.etatJournal === 'ok' ? n(reprises) : '0', P.etatJournal === 'ok' ? (reprises ? 'trios dont les 3 cartes n’ont pas bougé' : 'tes cartes ont changé : tout est refait') : raison)
     + tile('Durée estimée', !aSim && !suite ? '< 1 min' : dCourt(total), P.dernier ? `à ${n(vit)} montées/s, manches suivantes comprises` : 'sans calcul précédent : 1re manche seule', total > 8 * 3600 ? 'warn' : '')
