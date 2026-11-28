@@ -37,7 +37,7 @@ parentPort.on('message', ({ id, W, jobs, opt }) => {
       if (j.type === 'etoiles') { let st = ''; for (const sd of j.seeds) for (const fid of j.fights) st += S.fight(fid, j.team, sd, pol, opt).stars | 0; return { st }; } // etoiles de chaque combat (cauchemar3, par combat)
       if (j.type === 'raid') { // j.moi : ton trio, j.autres : liste de coequipiers (3 ou 6 cartes), une graine par coequipier
         let n = 0, win = 0, etape = 0, part = 0; const causes = {}, cartes = {};
-        j.autres.forEach((a, i) => { const r = jouer(G, roster(j.moi, a), (j.graine || 7919) * (i + 1)); n++; win += r.gagne; etape += r.gagne ? 3 : r.stage; const tot = r.degats.reduce((x, y) => x + y, 0) || 1; part += r.degats[0] / tot;
+        j.autres.forEach((a, i) => { const r = jouer(G, roster(j.moi, a), (j.graine || 7919) * (i + 1), { raid: j.raid }); /* 5.66 : j.raid = id du raid (G.RAIDS) */ n++; win += r.gagne; etape += r.gagne ? 3 : r.stage; const tot = r.degats.reduce((x, y) => x + y, 0) || 1; part += r.degats[0] / tot;
           if (!r.gagne) causes[r.cause] = (causes[r.cause] || 0) + 1; if (j.detail) for (const [k, c] of Object.entries(r.parCarte)) if (k.startsWith('p0-')) { const d = cartes[k] ||= { degats: 0, ruptures: 0, gardes: 0, part: 0 }; d.degats += c.degats; d.ruptures += c.ruptures; d.gardes += c.gardes; d.part += c.degats / tot; } });
         return { n, win, etape, part, causes, ...(j.detail ? { cartes } : {}) };
       }

@@ -18,7 +18,7 @@ import { listerPoids, restaurerPoids, reglagesAnalyse } from './lib/historique.m
 import { W_DEFAUT } from './lib/sim.mjs';
 import { h53, makeSigCarte } from './lib/journal.mjs';
 import { cleCarteTour } from './lib/tour.mjs';
-import { planTour, planNaif, finir as finirRaid, sieges as siegesRaid } from './lib/raid.mjs';
+import { planTour, planNaif, finir as finirRaid, sieges as siegesRaid, configRaid, GROUPES as GROUPES_RAID, tirages as tiragesRaid } from './lib/raid.mjs';
 import { plan as planXp } from './lib/plan.mjs';
 import * as MODELE from './lib/modele.mjs';
 import * as PARTAGE from './lib/partage.mjs';
@@ -208,7 +208,9 @@ async function raidConseil(q) {
   const { G } = await moteur(), t0 = Date.now();
   if (q.tour) {
     const s0 = q.tour.combat, me = +q.tour.siege; if (!s0?.battle?.units || !s0.forecast) return { err: 'etat du raid incomplet' };
-    const base = () => { const s = JSON.parse(JSON.stringify(s0)); s.config = { ...G.RAID, ...(s.config || {}) }; if (s.seed == null) s.seed = 7919; s.log = []; return s; };
+    // 5.66 : la config (theme et regles du raid V2) vient de l'etat du jeu ; sinon de l'id du raid envoye par le script.
+    const nS = new Set((s0.battle.units || []).filter(u => u.side === 'ally').map(u => u.owner)).size, cfgR = s0.config?.theme ? null : configRaid(G, q.tour.raid, nS);
+    const base = () => { const s = JSON.parse(JSON.stringify(s0)); s.config = cfgR || { ...G.RAID, ...(s.config || {}) }; if (s.seed == null) s.seed = 7919; s.log = []; return s; };
     const intents = {}; for (const [k, v] of Object.entries(q.tour.intents || {})) if (+k !== me && Array.isArray(v) && v.length) intents[k] = v;
     const s = base(), plan = planTour(G, s, intents), mes = plan.par[me] || [];
     // Estimation : les partenaires font ce qu'ils ont prevu (sinon la strategie), toi le conseil, ou toi qui frappes seulement.
@@ -219,18 +221,22 @@ async function raidConseil(q) {
   }
   if (q.salon) {
     // Meilleur trio avec CES partenaires (cartes vues dans le salon, supposees niveau 99) : tes trios candidats, 6 raids chacun.
-    const part = (q.salon.partenaires || []).filter(a => Array.isArray(a) && a.length).slice(0, 2), cle = JSON.stringify(part);
+    // 5.66 : raid du salon (q.salon.raid) et taille du groupe (q.salon.joueurs, 2 ou 3) ; places sans cartes : coequipiers « bons ».
+    const part = (q.salon.partenaires || []).filter(a => Array.isArray(a) && a.length).slice(0, 2), raidId = String(q.salon.raid || ''), nJ = +q.salon.joueurs === 2 ? 2 : 3, cle = JSON.stringify([part, raidId, nJ]);
     if (RAID_SALON.has(cle) && Date.now() - RAID_SALON.get(cle).t < 10 * 60000) return RAID_SALON.get(cle).r;
     const sv = readJ(D('data', 'sauvegarde.json')) || {}, lv = id => sv.lv?.[id]?.l || 1, st = id => sv.stars?.[id] || 0, R = readJ(D('resultats', 'raid.json'));
     let cand = R ? [...(R.classement || []).map(x => x.ids), ...(R.premierTour || []).map(x => x.ids)] : [];
     if (!cand.length) { const ids = Object.keys(sv.owned || {}).map(Number).filter(id => ['M', 'L', 'E'].includes(G.CHAR_BY_ID[id]?.r) && lv(id) >= 60).sort((a, b) => lv(b) - lv(a)).slice(0, 10); for (let a = 0; a < ids.length; a++) for (let b = a + 1; b < ids.length; b++) for (let c = b + 1; c < ids.length; c++) cand.push([ids[a], ids[b], ids[c]]); }
-    const L = limitePuissance(G, sv, { transcendance: null, sansLimite: false }), EV = eveilDe(sv); // 5.62 : limite de puissance et Eveil (V2)
+    // 5.66 : pas de limite de puissance en raid (le jeu ne la verifie pas) ; Eveil de la carte seulement (createRaidCombat).
+    const L = limitePuissance(G, sv, { transcendance: null, sansLimite: true }), EV = eveilDe(sv);
     const vus = new Set(); cand = cand.filter(t => { const k = t.slice().sort().join(); if (vus.has(k)) return false; vus.add(k); return t.every(id => sv.owned?.[id]) && L.ok(t); }).slice(0, 60);
     if (!cand.length) return { trios: [], ms: 0 };
-    const autres = part.flat().slice(0, 6).map(id => ({ id: +id, lv: 99, stars: 0 })), N = 6;
-    const r = await avecPool(pool => pool.runAll(cand.map(t => ({ type: 'raid', moi: t.map(id => ({ id, lv: lv(id), stars: st(id), ...EV.champs(id) })), autres: Array.from({ length: N }, () => autres), graine: 7919 })), {}, {}, 2));
+    const N = 6, connus = part.slice(0, nJ - 1).flatMap(a => a.slice(0, 3).map(id => ({ id: +id, lv: 99, stars: 0 }))), manque = 3 * (nJ - 1) - connus.length;
+    const bons = GROUPES_RAID.find(g => g.id === 'bons'), tir = manque > 0 ? tiragesRaid(G, bons, N, Math.ceil(manque / 3), 4242) : [];
+    const autresDe = k => [...connus, ...(tir[k] || []).slice(0, Math.max(0, manque))];
+    const r = await avecPool(pool => pool.runAll(cand.map(t => ({ type: 'raid', raid: raidId, moi: t.map(id => ({ id, lv: lv(id), stars: st(id), ...(EV.eveillee(id) ? { awakened: true } : {}) })), autres: Array.from({ length: N }, (_, k) => autresDe(k)), graine: 7919 })), {}, {}, 2));
     const trios = cand.map((t, i) => ({ ids: t, equipe: t.map(id => G.CHAR_BY_ID[id]?.n || String(id)), victoire: Math.round(100 * r[i].win / r[i].n), part: Math.round(100 * r[i].part / r[i].n) })).sort((a, b) => b.victoire - a.victoire || b.part - a.part).slice(0, 5);
-    const out = { ms: Date.now() - t0, joueurs: part.length + 1, trios, raids: cand.length * N }; RAID_SALON.set(cle, { t: Date.now(), r: out }); if (RAID_SALON.size > 20) RAID_SALON.delete(RAID_SALON.keys().next().value);
+    const out = { ms: Date.now() - t0, joueurs: nJ, connus: part.length, raid: raidId || null, trios, raids: cand.length * N }; RAID_SALON.set(cle, { t: Date.now(), r: out }); if (RAID_SALON.size > 20) RAID_SALON.delete(RAID_SALON.keys().next().value);
     return out;
   }
   if (q.fin) { // raid termine : garde pour l'onglet Raids (50 derniers)

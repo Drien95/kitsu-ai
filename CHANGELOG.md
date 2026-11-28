@@ -4,6 +4,18 @@ Les versions les plus récentes en premier. Les versions 1.x à 3.x sont résum�
 
 ---
 
+## 5.67.0
+
+Raids, boss de guilde et Boss mondial lus dans le moteur V2 (W-nys6m9, 28/11).
+
+- **Raids : plus de limite de puissance.** Le jeu ne la vérifie pas pour les raids : le salon ne contrôle que 3 cartes et « pas une carte avec sa LR-X », et `createRaidCombat` ne lit que le niveau, les étoiles et l'Éveil de la carte (pas les collectifs ni l'Éveil du compte). `node raid.mjs --limite` la remet si le jeu se met à la vérifier.
+- **Les 5 raids jouables** (`G.RAIDS` : Mushoku, Titans, Brigade fantôme, DBZ, JJK ; Diavolo n'est plus proposé) avec la config du jeu par raid et par taille de groupe (`G.raidConfig` : PV du boss en duo). Avant, le calcul jouait toujours Diavolo, et à 2 joueurs avec les PV d'un groupe de 3.
+- **Règles en plus des raids V2 dans la stratégie** : Posture du Dieu de l'Épée (Gal Farion) → Garde pour tout le groupe ; Death Ball (Freezer) → Garde si chaque joueur ne rompt pas ; Sanctuaire de Sukuna et Big Bang Impact d'Uvogin → tout le monde attaque ; Skill Hunter (Chrollo) → la technique ou l'ultime volé n'est jamais joué. Mesuré à 3 joueurs (trio Kallen / Gon Jajanken / Kanki, coéquipiers bons, 40 raids par raid, mêmes graines) : Mushoku 35 → 65 % de victoires, Brigade 48 → 55 %, Titans, DBZ et JJK inchangés (58, 55, 53 %). Essai écarté : tout dépenser pendant les fissures (sans garder 10 d'énergie) fait perdre plus (JJK 53 → 20 %).
+- **`raid.mjs --raid tous|<id>`** (par défaut les 5) : note moyenne, victoires par raid (`parRaid`) et top 5 par raid. Premier tour avec les coéquipiers « bons » seulement quand il y a plusieurs raids, finale avec tous les cas.
+- **Conseil au salon** : le script envoie le raid et la taille du groupe ; les places encore libres sont jouées avec des coéquipiers « bons ». Conseil du tour : config du raid lue dans l'état du jeu, sinon par son id. Fin de raid : nom du boss du raid joué.
+- **Boss mondial** (chaque semaine du lundi 0 h au dimanche 22 h, 3 essais par jour, 12 cycles, une barre de 300 000 PV au plus par combat, limite de puissance appliquée par le jeu) : `tout.mjs` cherche le trio qui fait le plus de dégâts aux niveaux actuel, +8 et +16 (le boss revient plus fort à chaque mort, stats ×1,15 par niveau ; au début presque tous les trios vident la barre). Le script exporte le boss et son niveau (lecture de `/api/worldboss`, comme la page).
+- Tests : 5 tests raid V2 (config par raid, actions acceptées par le jeu sur les 5 raids, Posture et Skill Hunter respectés).
+
 ## 5.66.0
 
 - Marché : doublons pour monter à 7 étoiles une carte de tes meilleurs trios (copies les moins chères, coût total, gain mesuré du trio, « Éveil possible »). Règle du moteur V2 : chaque copie fusionnée donne +1 étoile, jamais les étoiles de la copie.

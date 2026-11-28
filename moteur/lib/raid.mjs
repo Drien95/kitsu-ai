@@ -1,4 +1,6 @@
-// Raid « Le Destin Effacé » (Diavolo) : simulation et strategie, avec le code du jeu (G.createRaidCombat, G.resolveRaidTurn...).
+// Raids : simulation et strategie, avec le code du jeu (G.createRaidCombat, G.resolveRaidTurn...).
+// 5.66 (V2) : 6 raids (G.RAIDS : Diavolo, Mushoku, Titans, Brigade, DBZ, JJK), chacun avec 3 regles en plus (une par boss,
+// lues dans le moteur). Le raid choisi et le nombre de joueurs donnent la config du jeu (G.raidConfig : PV en duo, themes).
 // De 1 a 3 joueurs, 3 cartes chacun. Le boss annonce son coup (forecast) : la strategie y repond.
 // - planTour(G, s, intents)  : actions de tous les joueurs pour ce tour (Ruptures choisies pour le groupe, Garde, attaques).
 // - jouer(G, roster, seed)   : un raid complet joue par la strategie (pour les calculs).
@@ -34,6 +36,10 @@ export function rupteurs(s, intents = null, opt = {}) {
 // Actions d'un joueur. why : la raison, affichee par le script.
 export function planSiege(G, s, seat, R, opt = {}) {
   const f = s.forecast || {}, marks = f.marks || [], mine = allies(s, seat), out = [];
+  // 5.66 : coups speciaux des raids V2 (forecast.kind 'twist'). counter : frapper Gal Farion coute 30 % des PV -> Garde.
+  // ball : Death Ball (45 %) sauf si CHAQUE joueur rompt -> Garde si on ne la casse pas. domain : Sukuna frappe 25 % toute carte
+  // qui ne l'attaque pas (5 % sinon), Garde inutile -> tout le monde attaque. charge : il faut 9 % de ses PV en un tour -> on frappe.
+  const tw = f.kind === 'twist' ? f.twist : '', vole = s.tw?.stolen || ''; // Skill Hunter (Brigade) : technique ou ultime vole ce tour
   let e = reserve(s, seat), rompt = R.has(seat);
   const casse = !!(f.breaks && R.size >= f.breaks);
   const ordre = [...mine].sort((a, b) => (a.atk || 0) - (b.atk || 0)); // la plus faible en attaque rompt ou reanime
@@ -43,7 +49,10 @@ export function planSiege(G, s, seat, R, opt = {}) {
     const vise = marks.includes(u.key);
     if (rompt && !(vise && ['fatal', 'ultimate'].includes(f.kind) && ordre.length > 1)) { out.push({ unit: u.key, kind: 'rupture', why: f.kind === 'cloud' ? 'annule le Nuage' : f.kind === 'ultimate' ? 'interrompt King Crimson' : 'interrompt Epitaph' }); rompt = false; e -= 10; continue; }
     let garde = '';
-    if (vise && f.kind === 'fatal') garde = 'cible de la Chute fatale';
+    if (tw === 'counter') garde = 'Posture du Dieu de l\'Epee : frapper coute 30 % des PV';
+    else if (tw === 'ball' && !casse) garde = 'Death Ball sans les Ruptures de chaque joueur';
+    else if (tw === 'domain' || tw === 'charge') garde = '';
+    else if (vise && f.kind === 'fatal') garde = 'cible de la Chute fatale';
     else if (vise && f.kind === 'ultimate') garde = 'cible de King Crimson';
     else if (vise && f.kind === 'epitaph' && !casse) garde = 'marquee par Epitaph : son attaque serait effacee';
     else if (f.kind === 'cloud' && !casse) garde = 'Nuage mortel sans Ruptures';
@@ -55,6 +64,7 @@ export function planSiege(G, s, seat, R, opt = {}) {
     let best = null, bd = 0;
     for (const kind of ['ult', 'skill', 'basic']) {
       const c = COUT[kind]; if (e < c || (kind !== 'basic' && e - c < 10)) continue; // garde 10 pour une Rupture
+      if (kind === vole) continue; // vole par Chrollo : la carte echouerait et perdrait 20 % de ses PV
       let d = null; try { d = G.previewRaidDamage(s, { unit: u.key, kind, target: tgt }); } catch {}
       if (d != null && d > bd) { bd = d; best = { unit: u.key, kind, target: tgt, why: (fx[0] && tgt === fx[0].key ? 'casse ta fissure' : 'frappe') + ' (~' + Math.round(d) + ')', degats: Math.round(d) }; }
     }
@@ -81,7 +91,15 @@ export function jouerTour(G, s, actions, now = 0) {
 }
 
 // Un raid complet. roster : [{ id, lv, stars, owner }] (owner = siege 0, 1 ou 2). Renvoie le resultat et le detail par carte.
-export function jouer(G, roster, seed, opt = {}) { return finir(G, G.createRaidCombat(roster, seed >>> 0, 0), null, opt); }
+// opt.raid : id du raid (G.RAIDS), le premier par defaut. La config du jeu depend aussi du nombre de joueurs (PV du boss en duo).
+// Depuis la V2, Diavolo n'est plus proposé : les raids jouables sont ceux de G.RAIDS (un par bannière à l'affiche).
+// G.raidConfig donne le premier de la liste pour un id inconnu : on ne lui passe que des id de G.RAIDS.
+export const RAIDS = G => G.RAIDS?.length ? G.RAIDS.map(r => ({ id: r.id, nom: r.name, serie: r.series || '' })) : [{ id: G.RAID?.id || 'diavolo-v1', nom: G.RAID?.name || 'Raid', serie: '' }];
+export const configRaid = (G, raid, joueurs) => { if (!G.raidConfig || !G.RAIDS?.length) return undefined; const id = G.RAIDS.some(r => r.id === raid) ? raid : G.RAIDS[0].id; return G.raidConfig(id, joueurs === 2 ? 2 : 3); };
+export function jouer(G, roster, seed, opt = {}) {
+  const n = new Set(roster.map(c => c.owner)).size, cfg = configRaid(G, opt.raid, n);
+  return finir(G, cfg ? G.createRaidCombat(roster, seed >>> 0, 0, cfg) : G.createRaidCombat(roster, seed >>> 0, 0), null, opt);
+}
 // Joue un raid jusqu'au bout depuis un etat (copie). premier : actions imposees au premier tour (sinon la strategie).
 export function finir(G, s, premier = null, opt = {}) {
   const parCarte = {}, causes = [];
@@ -108,4 +126,5 @@ export function tirages(G, groupe, n, nb = 2, graine = 777) {
   return Array.from({ length: n }, () => Array.from({ length: 3 * nb }, () => ({ id: pool[Math.floor(rnd() * pool.length)], lv: groupe.lv, stars: 0 })));
 }
 // Roster : ton trio au siege 0, puis les coequipiers (3 cartes par siege).
-export const roster = (moi, autres) => [...moi, ...autres].map((c, i) => ({ id: c.id, lv: c.lv, stars: c.stars || 0, owner: Math.floor(i / 3) }));
+// 5.66 : le raid compte l'Eveil de la carte (awakened, carte X) ; pas les collectifs ni l'Eveil du compte (createRaidCombat).
+export const roster = (moi, autres) => [...moi, ...autres].map((c, i) => ({ id: c.id, lv: c.lv, stars: c.stars || 0, owner: Math.floor(i / 3), ...(c.awakened ? { awakened: c.awakened } : {}) }));

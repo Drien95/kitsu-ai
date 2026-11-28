@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KitsuAI - conseiller de combat, d'equipe et de tirage
 // @namespace    kitsu-ai
-// @version      5.66.0
+// @version      5.67.0
 // @description  Conseiller en direct pour kitsu.games (lecture seule, ne clique rien, desactive en arene)
 // @match        https://kitsu.games/*
 // @match        https://*.kitsu.games/*
@@ -45,7 +45,7 @@
       //   Alt+K                      replie / deplie le dock (deplacable a la souris par sa barre)
 
       (() => {
-        if (window.KitsuAI && window.KitsuAI.__v === '5.66.0') return;
+        if (window.KitsuAI && window.KitsuAI.__v === '5.67.0') return;
         try { window.KitsuAI?.stop?.(); } catch {}
         const B = window.BattleCore;
         const COST = { basic: 10, skill: 25, ult: 20, rest: -45 };
@@ -718,7 +718,7 @@
         };
         const evScrolls = S => { const sc = S.ev?.sc || {}; return { n: (sc.s || 0) + (sc.m || 0) + (sc.l || 0), xp: (sc.s || 0) * 500 + (sc.m || 0) * 2500 + (sc.l || 0) * 10000, sc }; };
         const KitsuAI = {
-          __v: '5.66.0',
+          __v: '5.67.0',
           W: (() => { const d = { norm: W_NORM, boss: W_BOSS, nm: W_NM, tower: W_TOWER }, w = lsGet(LS.w, null); if (!w) return d; for (const k of Object.keys(d)) if (w[k]?.length === NF) d[k] = w[k]; return d; })(),
           _train: null,
 
@@ -1080,6 +1080,8 @@
             try { const cap = powCap(S); if (Number.isFinite(cap)) data.puissance = { plafond: cap }; } catch {}
             // Boss de guilde de la semaine (pour l'analyse locale), sans aucun jeton dans le fichier.
             try { const r = await fetch('/api/guilds/week', { credentials: 'include', headers: { Authorization: 'Bearer ' + (localStorage.getItem('kitsu_token') || '') } }); if (r.ok) { const g = await r.json(); if (g.boss) data.guild = { boss: { id: g.boss.id, name: g.boss.name, lv: g.boss.lv, hp: g.boss.hp, turns: g.week?.turns || 12 }, minLv: g.week?.minLv || 15 }; } } catch {}
+            // 5.66 : Boss mondial (V2) : boss et niveau commun de la semaine, lus comme le fait la page du Boss mondial.
+            try { const r = await fetch('/api/worldboss', { credentials: 'include', headers: { Authorization: 'Bearer ' + (localStorage.getItem('kitsu_token') || '') } }); if (r.ok) { const g = await r.json(); if (g.boss) data.worldboss = { id: +g.boss.id || null, name: g.boss.name || '', lv: +g.boss.lv || 1, hp: +g.boss.hp || null, maxHp: +g.boss.maxHp || null, kills: +g.boss.kills || 0, mes: g.me ? { degats: +g.me.damage || 0, rang: +g.me.rank || null } : null }; } } catch {}
             // Marche (echanges) : lots ouverts et offres recues sur tes lots, lus comme le fait la page du marche.
             try { const H = { credentials: 'include', headers: { Authorization: 'Bearer ' + (localStorage.getItem('kitsu_token') || '') } }; const [a, b] = await Promise.all([fetch('/api/market', H), fetch('/api/market/mine', H)]); if (a.ok) { const m = await a.json(), mi = b.ok ? await b.json() : { open: [] }; data.market = { t: Date.now(), lots: (m.lots || []).slice(0, 400).map(l => ({ card: +l.card, lv: +l.lv || null, st: +l.st || 0, mode: l.mode || null, price: Number.isFinite(+l.price) ? +l.price : null, ends: l.ends || null })), mine: (mi.open || []).map(o => ({ card: +o.card, offers: (o.offers || []).map(f => ({ card: +f.card, lv: +f.lv || null })) })) }; } } catch {}
             // Pain (evenement de guilde) : son niveau, pour que le moteur local cherche le trio qui fait le plus de degats.
@@ -2567,14 +2569,16 @@
             let busy = false, rid = '', ridT = 0, cleTour = '', cleSalon = '', dernier = null, suivis = 0, nConseils = 0, compte = '', finis = new Set(lsGet('kitsu_ai_raids_finis', []));
             const salon = async (w, me) => {
               const part = (w.players || []).filter(p => p.seat !== me && p.cards?.length).map(p => p.cards.map(Number));
-              const cle = JSON.stringify(part); const b = box(); b.style.display = 'block';
+              // 5.66 : raid du salon (6 raids en V2, regles differentes) et taille du groupe choisie (2 ou 3).
+              const raid = w.config?.id || w.raid || w.combat?.config?.id || '', joueurs = w.config?.players || (w.players || []).length || 3;
+              const cle = JSON.stringify([part, raid, joueurs]); const b = box(); b.style.display = 'block';
               if (cle !== cleSalon) { cleSalon = cle; b.innerHTML = '<div class="k-who">Raid · salon</div><div class="k-mute">Calcul de ton meilleur trio avec ' + (part.length ? 'les cartes de tes partenaires' : 'des partenaires inconnus') + '...</div>';
-                const r = await localAsk('/raid', { salon: { partenaires: part } }, 60000); dernier = r;
+                const r = await localAsk('/raid', { salon: { partenaires: part, raid, joueurs } }, 60000); dernier = r;
                 if (!r?.trios?.length) { b.innerHTML = '<div class="k-who">Raid · salon</div><div class="k-mute">' + (localPC.ok ? 'Aucun trio a proposer : lance « Raid : meilleur trio » dans le panneau KitsuAI.' : 'Lance KitsuAI sur ton PC pour le conseil du raid.') + '</div>'; return; }
                 const t = r.trios[0], noms = (w.players || []).filter(p => p.seat !== me).map(p => esc(p.name)).join(' et ');
                 b.innerHTML = `<div class="k-who">Raid · salon · <b>${part.length ? 'avec ' + noms : 'partenaires pas encore choisis'}</b></div><div class="k-move">${t.ids.map(i => esc(short(i))).join(' · ')}</div>`
                   + `<div class="k-chips"><span class="k-chip ok">Victoire ${t.victoire} %</span><span class="k-chip">Ta part ${t.part} %</span><span class="k-chip">${r.joueurs} joueur${r.joueurs > 1 ? 's' : ''}</span></div>`
-                  + (r.joueurs < 3 ? '<div class="k-why">Moins de 3 joueurs : le Nuage de Cioccolata demande 2 Ruptures de 2 joueurs, et Secco 2 fissures.</div>' : '')
+                  + ((r.connus ?? part.length) < r.joueurs - 1 ? '<div class="k-why">Places encore libres : coequipiers supposes bons (epiques et legendaires niveau 99).</div>' : '')
                   + '<div class="k-sec"><span>Autres trios</span><span>victoire</span></div>' + r.trios.map((x, i) => `<div class="k-row${i ? ' k-dim' : ''}"><span class="n">${i + 1}</span><span class="l">${x.ids.map(id => esc(short(id))).join(' · ')}</span><span class="p">${x.victoire} %</span><span class="k-bar"><b style="width:${x.victoire}%"></b></span></div>`).join('')
                   + `<div class="k-foot"><span>${r.raids} raids simules</span><span>${(r.ms / 1000).toFixed(1)} s</span><span>partenaires supposes niveau 99</span></div>`;
                 accents(b);
@@ -2591,7 +2595,7 @@
               }
               const cle = C.turn + '|' + JSON.stringify(intents);
               if (cle !== cleTour) { cleTour = cle;
-                const r = await localAsk('/raid', { tour: { combat: C, siege: me, intents } }, 15000);
+                const r = await localAsk('/raid', { tour: { combat: C, siege: me, intents, raid: C.config?.id || w.config?.id || w.raid || '' } }, 15000);
                 if (!r?.actions) { b.innerHTML = '<div class="k-who">Raid</div><div class="k-mute">' + (localPC.ok ? 'Conseil indisponible ce tour.' : 'Lance KitsuAI sur ton PC pour le conseil du raid.') + '</div>'; dernier = null; return; }
                 dernier = { ...r, tour: C.turn };
                 const U = k => C.battle.units.find(u => u.key === k), f = r.forecast || {}, act = r.actions;
@@ -2616,7 +2620,7 @@
               if (!finis.has(w.id)) { finis.add(w.id); lsSet('kitsu_ai_raids_finis', [...finis].slice(-50));
                 const mines = (C.battle?.units || []).filter(u => u.side === 'ally' && u.owner === me).map(u => +u.id).filter(Boolean), autres = (C.battle?.units || []).filter(u => u.side === 'ally' && u.owner !== me).map(u => +u.id).filter(Boolean);
                 localAsk('/raid', { fin: { id: w.id, gagne: w.status === 'WON', etape: C.stage, phase: C.phase, tour: C.turn, trio: mines, partenaires: autres, joueurs: (w.players || []).length, suivis, conseils: nConseils } }, 5000); }
-              b.innerHTML = `<div class="k-who">Raid termine</div><div class="k-move">${w.status === 'WON' ? 'Destin brise' : 'Expedition terminee'}</div><div class="k-mute">${['Cioccolata', 'Secco', 'Diavolo'][C.stage] || ''}${C.stage === 2 ? ', phase ' + C.phase : ''} · tour ${C.turn || '-'} · conseils suivis ${suivis}/${nConseils}</div>`;
+              b.innerHTML = `<div class="k-who">Raid termine</div><div class="k-move">${w.status === 'WON' ? 'Raid gagne' : 'Expedition terminee'}</div><div class="k-mute">${esc(String((C.config?.bosses || w.config?.bosses || ['Cioccolata', 'Secco', 'Diavolo'])[C.stage] || '').split(' \u2014 ')[0])}${C.stage === 2 ? ', phase ' + C.phase : ''} · tour ${C.turn || '-'} · conseils suivis ${suivis}/${nConseils}</div>`;
               accents(b);
             };
             clearInterval(window.__kitsuRaidT);

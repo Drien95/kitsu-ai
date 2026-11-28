@@ -105,6 +105,22 @@ t('Raid : conseils acceptes par le jeu', valide);
 const graines = [1, 2, 3, 4], coord = graines.map(g => RA.jouer(G, rr, g)), naif = graines.map(g => RA.jouer(G, rr, g, { naif: [0, 1, 2] }));
 const sc = L => L.reduce((a, r) => a + (r.gagne ? 3 : r.stage), 0);
 t('Raid : coordination meilleure que frapper seulement', sc(coord) > sc(naif), sc(coord) + ' contre ' + sc(naif));
+// 5.66 (V2) : raids de G.RAIDS, config du jeu par raid et par taille, regles en plus (Posture de Gal Farion, Skill Hunter).
+if (G.RAIDS?.length && G.raidConfig) {
+  const ids = RA.RAIDS(G).map(r => r.id);
+  t('Raid V2 : chaque raid a sa config (theme et PV en duo)', ids.every(id => RA.configRaid(G, id, 3).theme.id === id && RA.configRaid(G, id, 2).dptRef < RA.configRaid(G, id, 3).dptRef), ids.join(','));
+  t('Raid V2 : un id inconnu donne un raid jouable', ids.includes(RA.configRaid(G, 'diavolo-v1', 3).theme.id));
+  let vu = 0, garde = true, valV2 = true;
+  for (const id of ids) { let s = G.createRaidCombat(rr, 13, 0, RA.configRaid(G, id, 3));
+    for (let k = 0; k < 30 && !s.outcome; k++) { const P = RA.planTour(G, s), A = Object.values(P.par).flat();
+      for (const [seat, X] of Object.entries(P.par)) try { G.validateRaidActions(s, +seat, X.map(({ why, degats, ...x }) => x)); } catch { valV2 = false; }
+      if (s.forecast?.twist === 'counter') { vu++; if (A.some(a => ['basic', 'skill', 'ult'].includes(a.kind) && a.target === 'raid-boss')) garde = false; }
+      if (s.tw?.stolen && A.some(a => a.kind === s.tw.stolen)) garde = false;
+      s = RA.jouerTour(G, s, A, 0); if (!s.outcome) G.prepareRaidTurn(s, 0); } }
+  t('Raid V2 : conseils acceptes par le jeu sur les ' + ids.length + ' raids', valV2);
+  t('Raid V2 : Posture de Gal Farion -> personne ne frappe ; technique volee jamais jouee', vu > 0 && garde, vu + ' tours de Posture');
+  const w = RA.jouer(G, rr, 17, { raid: ids[0] }); t('Raid V2 : jouer() avec un raid choisi', ['WON', 'FAILED', 'LOST'].includes(w.outcome) || !!w.outcome, w.outcome);
+}
 const r1 = resumer(G, B, version); t('patch : une version comparee a elle-meme est vide', comparer(r1, r1).vide);
 // Plan d'XP et de banniere : la carte la plus rentable passe devant, la suivante est comptee une fois la 1re faite.
 { const { plan } = await import('./lib/plan.mjs');
