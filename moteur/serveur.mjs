@@ -187,7 +187,7 @@ function carteStats(id, trio) {
   const t = String(trio || '').split(',').map(Number).filter(x => G.CHAR_BY_ID[x]);
   if (t.length === 3 && t.includes(+id)) try {
     const kept = G.linkPlan(t, sv?.lk || {}).kept || {}, garde = new Set(Object.values(kept).flat().map(l => G.linkKey(l)));
-    out.trio = t; out.liens = G.activeLinks(t).map(l => ({ nom: l.name, stat: l.stat, pct: l.pct, ids: l.ids.filter(x => t.includes(x)), garde: garde.has(G.linkKey(l)) && l.ids.filter(x => t.includes(x)).every(x => (kept[x] || []).some(k => G.linkKey(k) === G.linkKey(l))) }));
+    out.trio = t; out.liens = G.activeLinks(t).map(l => ({ nom: l.name, stat: l.stat, pct: typeof G.linkPct === 'function' ? G.linkPct(l, t) : l.pct, mixte: typeof G.linkPct === 'function' && G.linkPct(l, t) > l.pct, ids: l.ids.filter(x => t.includes(x)), garde: garde.has(G.linkKey(l)) && l.ids.filter(x => t.includes(x)).every(x => (kept[x] || []).some(k => G.linkKey(k) === G.linkKey(l))) }));
   } catch {}
   return out;
 }

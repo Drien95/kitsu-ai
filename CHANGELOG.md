@@ -4,6 +4,11 @@ Les versions les plus récentes en premier. Les versions 1.x à 3.x sont résum�
 
 ---
 
+## 5.68.1
+
+- Collectifs : bonus mixte V2 lu dans le moteur (`G.linkPct` : +5 au % d'un lien dont les cartes présentes dans le trio ont au moins 2 raretés, rareté de la carte de base pour une X). Le crible des 6 collectifs (`lib/liens.mjs`) compare maintenant les totaux avec ce bonus ; libellés de Campagne, de Cartes et conseils et liens de la fiche avec la vraie valeur. Le choix par défaut du jeu reste sur le % brut (`linkOrder`).
+- Audit des effets V2 (moteur W-nys6m9) : aucune entrée de combat oubliée, actions, statuts et étoiles inchangés.
+
 ## 5.68.0
 
 Albums 2.0 et mini-collections (règles lues dans le moteur V2 W-nys6m9, 28/11 ; maquette validée).

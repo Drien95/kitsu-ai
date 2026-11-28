@@ -39,7 +39,7 @@ if (PARTS.includes('collectifs')) {
       const top = cs.map((c, i) => ({ c, v: q[i].v })).sort((a, b) => b.v - a.v).slice(0, 4).map(x => x.c);
       const fin = await evalTeams([mk(t, { lk: { [id]: defaut } }), ...top.map(c => mk(t, { lk: { [id]: c } }))]);
       const best = fin.slice(1).map((r, i) => ({ c: top[i], ...r })).sort((a, b) => b.v - a.v)[0], base = fin[0];
-      const label = k => { const l = mine.find(x => G.linkKey(x) === k); return `${l.name} (+${l.pct} % ${({ atk: 'ATK', def: 'DEF', hp: 'PV', crit: 'critique', spd: 'VIT' })[l.stat] || l.stat})`; };
+      const label = k => { const l = mine.find(x => G.linkKey(x) === k); return `${l.name} (+${typeof G.linkPct === 'function' ? G.linkPct(l, t) : l.pct} % ${({ atk: 'ATK', def: 'DEF', hp: 'PV', crit: 'critique', spd: 'VIT' })[l.stat] || l.stat})`; };
       lignes.push({ carte: nom(id), id, actifs: mine.length, conseil: best.c.map(label), cles: best.c, retirer: keys.filter(k => !best.c.includes(k)).map(label), avant: { s2: pct(base.s2), s3: pct(base.s3) }, apres: { s2: pct(best.s2), s3: pct(best.s3) }, utile: best.v - base.v > 0.01 });
       log(`collectifs ${nom(id)} (${noms(t)}) : 2+ etoiles ${pct(base.s2)} puis ${pct(best.s2)} %`);
     }
