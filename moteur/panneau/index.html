@@ -931,6 +931,8 @@
       </div>
     </div>
     <div class="sp"></div>
+    <div id="gdBox"></div>
+    <div class="sp"></div>
     <div class="card"><h2>Ta collection <span class="r" id="colN"></span></h2>
       <div class="search"><input type="search" id="colQ" placeholder="Rechercher une carte, une série…" oninput="colRender()">
         <select id="colR" onchange="colRender()"><option value="hautes">Rareté : SSR, UR, LR</option><option value="">Rareté : toutes</option><option>MR</option><option>LR-X</option><option>LR</option><option>UR-X</option><option>UR</option><option>SSR-X</option><option>SSR</option><option>SR</option><option>R</option><option>N</option></select>
@@ -2221,7 +2223,7 @@ function route() {
   const t = PAGES[p] || ['', p]; $('crumb').innerHTML = (t[0] ? esc(t[0]) + ' · ' : '') + `<b>${esc(t[1])}</b>`;
   document.body.classList.remove('menu'); vedette(); pageVue(p);
 }
-function pageVue(p) { if (p === 'campagne') syCampRender(); if (p === 'tour') syTourRender(); if (p === 'modele') mdRender(); if (p === 'accueil' && !MD.j) mdCharger(); if (p === 'tour') twRender(); if (p === 'raid') rdRender(); if (p === 'event') evRender(); if (p === 'sauvegarde') { if (!COL.j && !COL.charge) colCharger(); else colRender(); } if (p === 'albums' || p === 'resultats') alCharger(); }
+function pageVue(p) { if (p === 'campagne') syCampRender(); if (p === 'tour') syTourRender(); if (p === 'modele') mdRender(); if (p === 'accueil' && !MD.j) mdCharger(); if (p === 'tour') twRender(); if (p === 'raid') rdRender(); if (p === 'event') evRender(); if (p === 'sauvegarde') { if (!COL.j && !COL.charge) colCharger(); else colRender(); gdCharger(); } if (p === 'albums' || p === 'resultats') alCharger(); }
 const menu = () => document.body.classList.toggle('menu');
 function fermer() { document.body.classList.remove('menu'); $('drawer').classList.remove('on'); $('kbar').classList.remove('on'); $('veil').classList.remove('on'); }
 const voile = () => $('veil').classList.add('on');
@@ -2608,6 +2610,33 @@ function colRender() {
   L.sort(tri); $('colN').textContent = `${ids.length} cartes · ${L.length} affichées${L.length > colMax ? ` (les ${colMax} premières)` : ''}`;
   setH('coll', L.slice(0, colMax).map(x => `<div class="it">${pf(x.id)}<span>${esc(court(x.c.n))}</span><small>${x.c.k && x.c.k !== x.c.r ? esc(x.c.k) + ' · ' : ''}niv ${x.lv}${x.st ? ' · ' + '★'.repeat(Math.min(7, x.st)) : ''}</small></div>`).join('') || '<div class="muted" style="grid-column:1/-1">Aucune carte ne correspond.</div>');
   $('colPlus').style.display = L.length > colMax ? '' : 'none';
+}
+
+// ---------- 5.69 : cartes a garder a la Transcendance (/api/garder, calcul Campagne et Tour du palier suivant) ----------
+const GD = { j: null, charge: false }, gdJour = d => jourMois(typeof d === 'number' ? d : Date.parse(d) || Date.now());
+async function gdCharger() { if (GD.charge) return; GD.charge = true; try { GD.j = await api('/api/garder'); } catch (e) { GD.j = { err: e.message }; } GD.charge = false; gdRender(); }
+function gdRender() {
+  const j = GD.j, ent = '<h2>Cartes à garder à la Transcendance</h2>';
+  if (!j) return setH('gdBox', `<div class="card">${ent}<div class="skel"></div></div><div class="sp"></div>`);
+  if (j.err) { const m = j.err === 'calcul Campagne absent' ? `Lance un calcul Campagne au palier ${j.palierSuivant ?? 1} (page Calculs) : la liste vient des trios sûrs à 3★ de ce palier.` : j.err === 'aucune sauvegarde' ? 'Importe ta sauvegarde pour voir les cartes à garder.' : j.err;
+    return setH('gdBox', `<div class="card">${ent}<div class="muted">${esc(m)}</div></div><div class="sp"></div>`); }
+  const C = j.campagne, nOff = j.office.length, nCh = j.cartes.length, tile = (k, v, s) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+  const pal = `palier ${j.palier}`, avert = j.suivant ? '' : `<div class="muted" style="margin-bottom:10px">Pas de calcul Campagne au palier ${j.palierReel + 1} : la liste vient du palier ${j.palier}, avec son plafond de puissance. Lance le palier ${j.palierReel + 1} pour un choix juste.</div>`;
+  const pill = (t, cl = '') => `<span class="pill${cl ? ' ' + cl : ''}">${esc(t)}</span>`;
+  const lignes = j.cartes.map((c, i) => `<tr><td>${i + 1}</td><td><div class="row" style="gap:8px;align-items:center;flex-wrap:nowrap">${pf(c.id)}<span>${esc(c.nom)}</span></div></td><td>${[c.devientLRX && pill('peut devenir LR-X', 'p'), j.bonus === c.id && pill('UR ou SSR bonus', 'd'), c.campagne && pill('Campagne', 'n'), c.tour && pill('Tour')].filter(Boolean).join(' ') || '<span class="muted">aucun combat de plus</span>'}</td><td class="n">${c.combats ? '+' + c.combats : '0'}</td></tr>`).join('');
+  const diffs = Object.entries(C.parDiff || {}).map(([d, x]) => `<tr><td>${esc(d)}</td><td class="n">${x.avecTout}</td><td class="n">${x.gardes}</td><td class="n">${x.combats}</td></tr>`).join('');
+  const alts = j.cartes.filter(c => c.alternative).map(c => ({ c, a: c.alternative })).filter(x => x.a.combats >= C.gardes - 2).sort((x, y) => y.a.combats - x.a.combats || (y.a.etage || 0) - (x.a.etage || 0)).filter((x, i, L) => L.findIndex(y => y.a.id === x.a.id) === i).slice(0, 4)
+    .map(x => `<tr><td>${esc(x.a.nom)} à la place de ${esc(x.c.nom)}</td><td class="n">${x.a.combats} combats${x.a.etage != null ? ', étage ' + fmt(x.a.etage) : ''}</td></tr>`).join('');
+  setH('gdBox', `<div class="card">${ent}${avert}<div class="grid g4">
+    ${tile("Gardées d'office", nOff, nOff ? j.office.map(o => esc(court(o.nom))).join(', ') : 'aucune')}
+    ${tile('Au choix', `${nCh} / ${j.places} + 1`, j.libres ? `${j.libres} place${j.libres > 1 ? 's' : ''} libre${j.libres > 1 ? 's' : ''} : rien de plus à gagner en combats` : `${j.places} cartes et 1 UR ou SSR`)}
+    ${tile('Campagne gardée', `${C.gardes} / ${C.avecTout}`, `combats sûrs à 3★ (au moins ${j.seuil} %) avec ces cartes seules, ${pal}`)}
+    ${tile('Tour', j.tour.apres != null ? 'étage ' + fmt(j.tour.apres) : '-', j.tour.avecTout != null ? `meilleur trio parmi ces cartes (${fmt(j.tour.avecTout)} avec tout)` : `pas de calcul Tour au ${pal}`)}</div>
+    <div class="sp"></div><div class="grid g2"><div><h3 class="cat">Les ${nCh} à garder</h3><table><tr><th>#</th><th>Carte</th><th>Pourquoi</th><th class="n">Combats</th></tr>${lignes || '<tr><td colspan="4" class="muted">Aucun trio sûr possible avec tes cartes.</td></tr>'}</table>
+      <p class="muted">« Combats » : combats sûrs perdus si on retire la carte. Une LR simple choisie peut passer en LR-X (une seule, au hasard) : le calcul la compte comme LR.</p></div>
+    <div><h3 class="cat">Ce que tu perds</h3><table><tr><th>Difficulté</th><th class="n">Avec tout</th><th class="n">Après</th><th class="n">Combats</th></tr>${diffs}</table>
+      ${alts ? `<div class="sp"></div><h3 class="cat">Autres choix proches</h3><table>${alts}</table>` : ''}
+      <p class="muted">Rien n'est choisi dans le jeu : sur l'écran Transcendance, le script encadre seulement les cartes conseillées. Calcul Campagne du ${esc(gdJour(j.campagneDate))}${j.tourDate ? ', Tour du ' + esc(gdJour(j.tourDate)) : ''}.</p></div></div></div><div class="sp"></div>`);
 }
 
 // ---------- fiche de carte (clic sur un portrait) ----------
