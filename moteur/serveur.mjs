@@ -26,6 +26,7 @@ import { VERSION_SERVEUR } from './lib/partage-format.mjs';
 import { construireWC, cleIA } from './lib/ia-commune.mjs';
 import { limitePuissance, eveilDe, PALIERS, RARETES_V2, classeRarete, raretesChoisies } from './lib/puissance.mjs';
 import { guidePalier } from './lib/guide.mjs';
+import { albums as albumsDe } from './lib/albums.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = +(process.env.KITSU_PORT || 47123), TOKEN = randomBytes(16).toString('hex');
 let FICHE = { v: null };
@@ -48,6 +49,7 @@ const readJ = f => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch {
 // Lecture gardee en memoire tant que le fichier ne change pas (5.18) : le panneau demande l'etat toutes les 1,5 s et relisait/reparsait
 // chaque fois sauvegarde, poids, patchs, dernier resultat... Seulement pour etat(), qui ne modifie pas ces objets (copie JSON a l'envoi).
 const jCache = new Map();
+let ALB = { S: null, v: null, j: null };
 const readJc = f => { let st; try { st = statSync(f); } catch { jCache.delete(f); return null; } const c = jCache.get(f), k = st.mtimeMs + ':' + st.size; if (c && c.k === k) return c.v; const v = readJ(f); jCache.set(f, { k, v }); return v; };
 let scriptVu = null, jeu = null;
 // ---------- plan d'XP et de banniere (5.21) : tous les modes, a partir des resultats deja calcules, sans simulation ----------
@@ -461,6 +463,10 @@ http.createServer(async (req, res) => {
         let prive = null; if (EXT?.planPrive) { try { prive = await EXT.planPrive({ D, readJ: readJc, S }); } catch {} }
         const reel = Number.isInteger(S?.rb?.n) && S.rb.n > 0 ? S.rb.n : 0, n = u.searchParams.get('palier'), p = n == null || n === '' ? reel : Math.max(0, Math.min(20, Math.round(+n) || 0));
         return send(res, 200, guidePalier({ G: ENG.G, S, n: p, R: f => readJc(D('resultats', f)), jeu, prive })); }
+      // 5.68 : albums 2.0 et mini-collections (paliers, recompenses, sources des cartes manquantes). Lu, rien n'est simule.
+      // Garde le resultat tant que la sauvegarde et le moteur ne changent pas (~0,8 s de calcul sur 2 000 cartes).
+      if (u.pathname === '/api/albums') { const S = readJc(D('data', 'sauvegarde.json')); if (!S?.owned) return send(res, 404, { err: 'aucune sauvegarde' });
+        if (ALB.S !== S || ALB.v !== VER) ALB = { S, v: VER, j: albumsDe(ENG.G, S) }; return send(res, 200, ALB.j); }
       if (u.pathname === '/api/puissance') return send(res, 200, puissanceInfo(u.searchParams.get('raretes')));
       if (u.pathname === '/api/collection') { const sv = readJ(D('data', 'sauvegarde.json')); if (!sv?.owned) return send(res, 404, { err: 'aucune sauvegarde' }); return send(res, 200, { t: sv.t || null, owned: sv.owned, lv: Object.fromEntries(Object.entries(sv.lv || {}).map(([k, v]) => [k, v?.l || 1])), stars: sv.stars || {}, team: sv.team || [], pve: sv.pve?.stars || null, tour: sv.tower?.best ?? null }); }
       if (u.pathname === '/api/campagne/prevision') return send(res, 200, prevision());

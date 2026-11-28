@@ -76,4 +76,30 @@ t('Eveil : rien sans Eveil (cles de journal inchangees)', JSON.stringify(E0.cham
 // 5.64 : raretes du choix des calculs (7 classes de cout).
 t('classes MR, LR-X, LR, UR-X, UR, SSR-X, SSR', [{ r: 'M', appearanceRarity: 'MR' }, { r: 'M', appearanceRarity: 'LR-X' }, { r: 'M' }, { r: 'L', awakenX: 1 }, { r: 'L' }, { r: 'E', awakenX: 1 }, { r: 'E' }, { r: 'R' }].map(classeRarete).join() === 'MR,LR-X,LR,UR-X,UR,SSR-X,SSR,');
 t('--raretes : noms V2, ancien LR,UR,SSR et vide', raretesChoisies('SSR,MR').join() === 'MR,SSR' && raretesChoisies('LR').join() === 'MR,LR-X,LR' && raretesChoisies('').length === RARETES_V2.length && raretesChoisies('UR,SSR').join() === 'UR-X,UR,SSR-X,SSR');
+// 5.68 : albums 2.0 et mini-collections (lib/albums.mjs) avec un faux moteur qui suit les regles lues le 28/11.
+{
+  const { albums } = await import('./lib/albums.mjs');
+  const mk = (sid, r, n, d) => Array.from({ length: n }, (_, i) => ({ id: d + i, s: sid, r }));
+  const A1 = [...mk(1, 'C', 10, 1000), ...mk(1, 'E', 10, 1100), ...mk(1, 'M', 4, 1200)], A2 = [...mk(2, 'C', 4, 2000), ...mk(2, 'L', 6, 2100)];
+  const G = { SERIES: [{ id: 1, name: 'Monde' }, { id: 2, name: 'SansMonde' }], ALL_WORLDS: [{ name: 'Monde' }], COLLECTION_STEPS: [25, 50, 75, 100],
+    collectionAlbum: sid => [...A1, ...A2].filter(c => c.s === sid),
+    collectionProgress: (S, ids) => { const o = ids.filter(i => S.owned[i] > 0).length; return { owned: o, total: ids.length, percent: Math.floor(o * 100 / ids.length), missing: ids.filter(i => !(S.owned[i] > 0)) }; },
+    albumGemReward: (n, st) => Math.floor(({ 25: 10, 50: 20, 75: 30, 100: 50 })[st] * (n < 20 ? .5 : 1)), albumClaimKey: (s, st) => `album:${s}:${st}`, miniClaimKey: i => `mini:${i}`,
+    MINI_COLLECTIONS: [{ id: '1:a', sid: 1, name: 'a', ids: [1100, 1101] }, { id: '2:b', sid: 2, name: 'b', ids: [2000, 2100] }], cardBannerInfo: () => null };
+  const owned = {}; for (const c of [...A1.slice(0, 17), ...A2.slice(4, 9)]) owned[c.id] = 1; // album 1 : 17/24 = 70 %, album 2 : 5/10 = 50 %
+  const R = albums(G, { owned, market: { lots: [{ card: 1200, price: 1500, mode: 'fixed' }, { card: 1200, price: 1700, mode: 'auction' }] } });
+  const a1 = R.albums[0], a2 = R.albums[1];
+  t('albums : pourcentage et paliers atteints', a1.pc === 70 && a1.paliers.filter(p => p.atteint).length === 2 && a2.pc === 50);
+  t('albums : gemmes du palier (album de 24 cartes : plein ; de 10 : moitie)', a1.paliers[2].gemmes === 30 && a2.paliers[0].gemmes === 5 && a2.paliers[3].gemmes === 25);
+  t('albums : cartes manquantes pour le prochain palier', a1.paliers[2].manque === 1 && a2.paliers[2].manque === 3);
+  t('albums : N d un anime sans monde introuvables, plafond', a2.bloquees === 4 && a2.plafond === 60 && a2.manquantes.filter(m => m.bloquee).length === 4 && !a1.manquantes.some(m => m.bloquee));
+  t('albums : prix le plus bas du marche, ticket LR, Aventure (N/R/SR du monde)', a1.manquantes.find(m => m.id === 1200).marche === 1500 && a1.manquantes.find(m => m.id === 1200).ticket && !a1.manquantes.find(m => m.id === 1200).aventure);
+  t('albums : sans reclamations exportees, tous les paliers atteints sont a reclamer', !R.reclamationsConnues && R.totaux.aReclamer === 4 && R.totaux.gemmes === 10 + 20 + 5 + 10 && R.totaux.invocations === 6);
+  const R2 = albums(G, { owned, collection: { claims: ['album:1:25', 'mini:1:a'], wishlist: [1200] }, albumsV1: ['1'] });
+  t('albums : reclamations exportees deduites, envie marquee', R2.reclamationsConnues && R2.totaux.aReclamer === 3 && R2.totaux.gemmes === 35 && R2.albums[0].manquantes.find(m => m.id === 1200).envie);
+  t('albums : -10 gemmes au 100 % si l ancien album est deja recompense', R2.albums[0].paliers[3].gemmes === 40 && R.albums[0].paliers[3].gemmes === 50);
+  t('albums : carte qui fait passer un palier seule (album 1 a 75 %)', R.parCarte[1200]?.[0]?.palier === 75 && R.parCarte[1200][0].gemmes === 30 && !R.parCarte[2000]);
+  t('mini-collections : finie, bloquee par une N sans monde', R.minis[0].pc === 100 && R.minis[1].bloquee && R2.minis[0].reclame === true);
+  t('albums : moteur d avant la V2', albums({}, { owned }).indisponible === true);
+}
 console.log(`\n${ok} reussi(s), ${ko} echec(s)`); process.exit(ko ? 1 : 0);
