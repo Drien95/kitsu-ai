@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KitsuAI - conseiller de combat, d'equipe et de tirage
 // @namespace    kitsu-ai
-// @version      5.67.0
+// @version      5.68.0
 // @description  Conseiller en direct pour kitsu.games (lecture seule, ne clique rien, desactive en arene)
 // @match        https://kitsu.games/*
 // @match        https://*.kitsu.games/*
@@ -45,7 +45,7 @@
       //   Alt+K                      replie / deplie le dock (deplacable a la souris par sa barre)
 
       (() => {
-        if (window.KitsuAI && window.KitsuAI.__v === '5.67.0') return;
+        if (window.KitsuAI && window.KitsuAI.__v === '5.68.0') return;
         try { window.KitsuAI?.stop?.(); } catch {}
         const B = window.BattleCore;
         const COST = { basic: 10, skill: 25, ult: 20, rest: -45 };
@@ -598,6 +598,7 @@
         const QUEST_CATS = ['daily', 'weekly', 'pass', 'event', 'story', 'pvp', 'coll'];
         const questProg = (d, q, S) => { const p = q.prog?.[d.id]; if (p != null) return p; if (typeof d.val === 'function') { try { return +d.val(S) || 0; } catch {} } return 0; };
         // Recompenses a recuperer : connexion du jour, quetes terminees, paliers du pass.
+        let albMemo = { S: null, t: 0, a: null };
         const claimActions = S => {
           const out = [], now = Date.now();
           try { if (G.streakState(S, now)?.canClaim) out.push({ id: 'streak', view: 'missions', sel: '[data-claim-streak]', txt: 'recupere la recompense de connexion du jour' }); } catch {}
@@ -605,9 +606,26 @@
           for (const k of QUEST_CATS) { let defs = []; try { defs = G.questList(k, now) || []; } catch {} const q = S.quests?.[k] || {}; for (const d of defs) { if (q.ids && !q.ids.includes(d.id)) continue; if (questProg(d, q, S) >= d.goal && !q.claimed?.[d.id]) { ready++; if (!cats.includes(k)) cats.push(k); } } }
           if (ready) out.push({ id: 'quests', view: 'missions', cats, sel: '[data-qclaim-all],[data-qclaim]', txt: `${ready} quete${ready > 1 ? 's' : ''} terminee${ready > 1 ? 's' : ''} : clique sur Tout recuperer` });
           try {
-            const done = [], seen = new Set();
-            for (const id of Object.keys(S.owned || {})) { const sid = window.CHAR_BY_ID?.[id]?.s; if (sid == null || seen.has(sid)) continue; seen.add(sid); const list = G.albumList(sid, now) || []; if (list.length && !S.albums?.[sid] && list.every(c => S.owned?.[c.id])) done.push(sid); }
-            if (done.length) out.push({ id: 'album', view: 'collection', sel: '[data-claim-album],[data-album="all"]', txt: `${done.length} album${done.length > 1 ? 's' : ''} complet${done.length > 1 ? 's' : ''} : recupere la recompense (Collection)` });
+            // 5.68 : Albums 2.0 (V2) : paliers 25/50/75/100 % par anime et mini-collections a 100 %, chacun reclame une fois
+            // (S.collectionV2.claims). Lecture seule : la sauvegarde n'est pas modifiee (G.packs travaille sur une copie).
+            if (typeof G.collectionAlbum === 'function' && Array.isArray(G.SERIES)) {
+              // Calcul garde 30 s par etat de sauvegarde (le guide repasse souvent ici).
+              if (albMemo.S === S && now - albMemo.t < 30000) { if (albMemo.a) out.push(albMemo.a); } else {
+              const cl = S.collectionV2?.claims || {}, steps = G.COLLECTION_STEPS || [25, 50, 75, 100], noms = [];
+              let n = 0, gems = 0, inv = 0, mini = 0;
+              for (const se of G.SERIES) { const L = G.collectionAlbum(se.id, now) || []; if (!L.length) continue; const p = G.collectionProgress(S, L.map(c => c.id)); let a = 0;
+                for (const st of steps) if (p.percent >= st && !cl[G.albumClaimKey ? G.albumClaimKey(se.id, st) : `album:${se.id}:${st}`]) { a++; gems += Math.max(0, G.albumGemReward(L.length, st) - (st === 100 && S.albums?.[se.id] ? 10 : 0)); if (st === 25) inv += 3; }
+                if (a) { n += a; noms.push(se.name); } }
+              for (const m of G.MINI_COLLECTIONS || []) if (!cl[G.miniClaimKey ? G.miniClaimKey(m.id) : `mini:${m.id}`] && G.collectionProgress(S, m.ids).percent >= 100) mini++;
+              let plein = false; try { plein = inv > 0 && typeof G.packs === 'function' && G.packs({ packs: { ...(S.packs || {}) }, vipUntil: S.vipUntil }, now).v > 96; } catch {}
+              if (n || mini) out.push({ id: 'album', view: 'collection', sel: '[data-cv-claim]:not([disabled]),[data-cv-mini]:not([disabled])',
+                txt: [n ? `${n} palier${n > 1 ? 's' : ''} d'album a reclamer (+${gems} gemmes${inv ? `, +${inv} invocations Shonen` : ''}) : Collection, choisis l'anime (${noms.slice(0, 2).join(', ')}${noms.length > 2 ? '...' : ''})` : '', mini ? `${mini} mini-collection${mini > 1 ? 's' : ''} finie${mini > 1 ? 's' : ''} : reclame le titre` : '', plein ? 'reserve Shonen au-dessus de 96 : invoque d\'abord, sinon le palier 25 % est refuse' : ''].filter(Boolean).join(' ; ') });
+              albMemo = { S, t: now, a: (n || mini) ? out[out.length - 1] : null }; }
+            } else {
+              const done = [], seen = new Set();
+              for (const id of Object.keys(S.owned || {})) { const sid = window.CHAR_BY_ID?.[id]?.s; if (sid == null || seen.has(sid)) continue; seen.add(sid); const list = G.albumList(sid, now) || []; if (list.length && !S.albums?.[sid] && list.every(c => S.owned?.[c.id])) done.push(sid); }
+              if (done.length) out.push({ id: 'album', view: 'collection', sel: '[data-claim-album],[data-album="all"]', txt: `${done.length} album${done.length > 1 ? 's' : ''} complet${done.length > 1 ? 's' : ''} : recupere la recompense (Collection)` });
+            }
           } catch {}
           try { const p = G.passState(S, now); if (p && p.level > (p.free || 0)) out.push({ id: 'pass', view: 'pass', sel: '[data-pass-claim]', txt: `${p.level - (p.free || 0)} palier${p.level - (p.free || 0) > 1 ? 's' : ''} du pass a recuperer` }); } catch {}
           return out;
@@ -718,7 +736,7 @@
         };
         const evScrolls = S => { const sc = S.ev?.sc || {}; return { n: (sc.s || 0) + (sc.m || 0) + (sc.l || 0), xp: (sc.s || 0) * 500 + (sc.m || 0) * 2500 + (sc.l || 0) * 10000, sc }; };
         const KitsuAI = {
-          __v: '5.67.0',
+          __v: '5.68.0',
           W: (() => { const d = { norm: W_NORM, boss: W_BOSS, nm: W_NM, tower: W_TOWER }, w = lsGet(LS.w, null); if (!w) return d; for (const k of Object.keys(d)) if (w[k]?.length === NF) d[k] = w[k]; return d; })(),
           _train: null,
 
@@ -1074,6 +1092,9 @@
             if (S.stats?.kiSpent != null) data.kiSpent = +S.stats.kiSpent || 0;
             // 5.63 : Ki en reserve, perdus a la Transcendance (ki = min(ki, 0) + remboursement) : le guide dit combien depenser avant.
             if (S.ki != null) data.ki = +S.ki || 0;
+            // 5.68 : albums V2 : paliers et mini-collections deja reclames, liste d'envies, mini-collection suivie, anciens albums (V1).
+            if (S.collectionV2) data.collection = { claims: Object.keys(S.collectionV2.claims || {}), wishlist: (S.collectionV2.wishlist || []).map(Number).slice(0, 100), tracked: S.collectionV2.tracked || null };
+            if (S.albums && Object.keys(S.albums).length) data.albumsV1 = Object.keys(S.albums).filter(k => S.albums[k]);
             // 5.66 : tickets LR (S.gold), gardes a la Transcendance.
             if (S.gold != null) data.ticketsLR = +S.gold || 0;
             try { if (typeof G?.withAwOf === 'function') { const t = G.withAwOf(S, Object.keys(S.owned || {}).map(id => ({ id: +id }))), aw = t.find(x => x.aw)?.aw || 0, ev = t.filter(x => x.awakened).map(x => x.id); if (aw || ev.length) data.eveil = { aw, cartes: ev }; } } catch {}

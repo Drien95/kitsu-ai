@@ -542,6 +542,18 @@
   @media (max-width: 1100px) { .sy-g4 { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 900px) { .sy-diff { grid-template-columns: 1fr; } .sy-duo .b { border-left: 0; padding-left: 0; } .sy-duo .a .v { font-size: 52px; } .sy-duo .pfs { margin-left: 0; } .sy-w .hide { display: none; } .sy-todo button { margin-left: 0; } .sy-det { padding: 14px 16px; } .sy-det > summary { font-size: 22px; } .sy-det > summary .r { display: none; } .sy-steps li { flex-wrap: wrap; } .sy-steps li > div { flex: 1; min-width: 0; } .sy-steps li button { margin-left: 36px; } }
   @media (max-width: 520px) { .sy-g4 { grid-template-columns: 1fr; } }
+  /* 5.68 : albums et mini-collections */
+  .al-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+  .al-kpi { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; } .al-kpi b { font-family: var(--head, inherit); font-size: 30px; font-weight: 400; display: block; line-height: 1.1; } .al-kpi small { color: var(--mute); }
+  .al-alb { display: grid; grid-template-columns: 210px 1fr; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); } .al-alb:last-child { border-bottom: 0; }
+  .al-alb h3 { margin: 0; font-size: 16px; } .al-bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; margin-top: 4px; } .al-bar i { display: block; height: 100%; background: var(--ok); }
+  .al-steps { display: flex; gap: 6px; margin: 0 0 6px; } .al-st { flex: 1; border: 1px solid var(--line2, #33374a); border-radius: 8px; padding: 4px 6px; font-size: 12px; text-align: center; background: var(--panel2); }
+  .al-st.ok { border-color: var(--ok); color: var(--ok); } .al-st.rec { opacity: .55; } .al-st.next { border-color: var(--acc); background: rgba(255,75,62,.1); }
+  .al-src { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; margin: 3px 0; } .al-src .tm.sm .tmn { margin-left: 4px; }
+  .al-tag { display: inline-block; border: 1px solid var(--line2, #33374a); border-radius: 99px; padding: 0 8px; font-size: 11.5px; white-space: nowrap; }
+  .al-tag.mk { border-color: var(--gold); color: var(--gold); } .al-tag.bn { border-color: #8fb4ff; color: #8fb4ff; } .al-tag.blk { color: var(--mute); } .al-tag.dr { border-color: var(--ok); color: var(--ok); } .al-tag.tk { border-color: #ff9a8f; color: #ff9a8f; } .al-tag.ev { border-color: #f472b6; color: #f472b6; }
+  .al-mini { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; } .al-mi { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: 13px; } .al-mi.done { border-color: var(--ok); } .al-mi.blk { opacity: .55; } .al-mi.suivie { border-color: var(--acc); }
+  @media (max-width: 700px) { .al-alb { grid-template-columns: 1fr; } .al-steps { flex-wrap: wrap; } .al-st { flex: 1 1 40%; } }
 </style>
 </head>
 <body>
@@ -564,6 +576,7 @@
     <a href="#calculs" data-p="calculs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg><span>Calculs</span></a>
     <a href="#modele" data-p="modele"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="7" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="12" cy="17" r="2.5"/><path d="M8 7.5l2.8 7.6M16.4 7.4l-3.2 7.8M8 7h8"/></svg><span>Le modèle</span></a>
     <a href="#resultats" data-p="resultats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Progresser</span></a>
+    <a href="#albums" data-p="albums"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 3v18M12 8h4M12 12h4"/></svg><span>Albums</span><span class="b o" id="nbAlb"></span></a>
     <div class="grp">Outils</div>
     <a href="#regles" data-p="regles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M8 7h8M8 11h6"/></svg>Règles et effets</a>
     <a href="#script" data-p="script"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/></svg><span>Script</span><span class="b" id="nbScript"></span></a>
@@ -776,6 +789,14 @@
       <div class="files" id="files"></div>
     </div>
     </details>
+  </section>
+
+  <!-- ===================== ALBUMS (5.68) ===================== -->
+  <section class="page" id="p-albums">
+    <div class="eyebrow">Analyses · Collection</div>
+    <h1>Albums et mini-collections</h1>
+    <p class="lead">Paliers de chaque album, récompenses à réclamer et d'où viennent les cartes qui te manquent. Lu dans ta sauvegarde et dans le moteur du jeu, rien n'est calculé en plus.</p>
+    <div id="alBox"><div class="card"><div class="muted">Chargement…</div></div></div>
   </section>
 
   <!-- ===================== CAMPAGNE ===================== -->
@@ -1053,7 +1074,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // ---------- cartes : portraits, raretes, icones ----------
 let CARTES = null, PAR_NOM = {}, CARTES_S = {};
-async function chargerCartes() { try { const r = await api('/api/cartes'); CARTES = r.c; CARTES_S = r.s || {}; PAR_NOM = {}; for (const [id, c] of Object.entries(CARTES)) if (!(c[0] in PAR_NOM)) PAR_NOM[c[0]] = id; HC.clear(); refresh(); if (CP.j) campRender(); } catch { setTimeout(chargerCartes, 5000); } }
+async function chargerCartes() { try { const r = await api('/api/cartes'); CARTES = r.c; CARTES_S = r.s || {}; PAR_NOM = {}; for (const [id, c] of Object.entries(CARTES)) if (!(c[0] in PAR_NOM)) PAR_NOM[c[0]] = id; HC.clear(); if (AL.j) alRender(); refresh(); if (CP.j) campRender(); } catch { setTimeout(chargerCartes, 5000); } }
 const carte = x => { const id = typeof x === 'number' || /^\d+$/.test(String(x)) ? String(x) : PAR_NOM[x]; const c = CARTES?.[id]; return c ? { id, n: c[0], r: c[1], img: c[2], s: c[3], sid: c[4], pw: c[5], atk: c[6], def: c[7], spd: c[8], crit: c[9], k: c[10] || c[1] } : { n: String(x ?? '?'), r: '', k: '', img: '' }; };
 function pf(x, big) {
   const c = carte(x), ini = c.n.replace(/\(.*\)/, '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
@@ -1189,7 +1210,7 @@ function renderCons() {
     const Bu = Mk.budget || {};
     h += `<p class="muted" style="font-size:12px">Ton Ki : ${ki(Bu.ki)}. Une Transcendance rendrait ${ki(Bu.rendusTranscendance)} (la réserve de Ki, elle, est perdue : dépense-la avant).</p>`;
     if (Mk.doublons) h += `<h3>Doublons pour 7 étoiles</h3><p class="muted" style="font-size:12px">Cartes de tes meilleurs trios en vente au marché : chaque copie fusionnée donne +1 étoile (+2 % de stats), jusqu’à 7. À 7 étoiles et niveau 99, la carte peut être éveillée (LR en LR-X). Gain mesuré : ton trio rejoué avec les étoiles atteintes.</p>` + (Mk.doublons.length ? `<table><tr><th>Carte</th><th class="n">★</th><th class="n">Après achat</th><th class="n">Copies</th><th class="n">Coût</th><th>Trio</th><th class="n">Gain</th><th>Conseil</th></tr>` + Mk.doublons.map(d => `<tr><td>${carteHTML(d.id)}</td><td class="n">${d.etoiles}</td><td class="n">${d.vise}${d.sept ? ' (Éveil possible)' : ''}</td><td class="n">${d.copies} sur ${d.enVente}</td><td class="n">${ki(d.cout)}</td><td>${equipeHTML(d.ids, 1)}</td><td class="n">${g(d.gain)}</td><td>${d.budgetOk === false ? 'pas assez de Ki' : d.gain > 0.5 || d.sept ? 'acheter' : 'sans intérêt'}</td></tr>`).join('') + '</table>' : '<div class="muted">Aucune copie de tes cartes clés en vente en ce moment.</div>');
-    h += `<h3>Lots qui valent le coup</h3><p class="muted" style="font-size:12px">Prix le plus bas de chaque carte (vente ou enchère en cours, commission de 10 % payée par le vendeur). Repère : une LR de bannière garantie par le pity coûte ${ki(Mk.pity?.ki || 2500)}.</p><table><tr><th>Carte</th><th class="n">Niveau</th><th>Lot</th><th class="n">Prix</th><th>Meilleur trio avec elle</th><th class="n">Gain</th><th class="n">Gain / 1 000 Ki</th><th>Conseil</th><th>Tu peux proposer</th></tr>` + Mk.lots.filter(l => l.gain > 0).map(l => `<tr><td>${carteHTML(l.id)}</td><td class="n">${l.niveau}</td><td>${md(l.mode)}</td><td class="n">${ki(l.prix)}</td><td>${equipeHTML(l.ids, 1)}</td><td class="n">${g(l.gain)}</td><td class="n">${l.parMilleKi ?? '-'}</td><td>${verdict(l)}</td><td>${esc(l.proposer.join(', ') || '-')}</td></tr>`).join('') + '</table>';
+    h += `<h3>Lots qui valent le coup</h3><p class="muted" style="font-size:12px">Prix le plus bas de chaque carte (vente ou enchère en cours, commission de 10 % payée par le vendeur). Repère : une LR de bannière garantie par le pity coûte ${ki(Mk.pity?.ki || 2500)}.</p><table><tr><th>Carte</th><th class="n">Niveau</th><th>Lot</th><th class="n">Prix</th><th>Meilleur trio avec elle</th><th class="n">Gain</th><th class="n">Gain / 1 000 Ki</th><th>Conseil</th><th>Tu peux proposer</th></tr>` + Mk.lots.filter(l => l.gain > 0).sort((a, b) => (Math.round(2 * b.gain) - Math.round(2 * a.gain)) || (alGemmes(b.id) - alGemmes(a.id)) || (b.gain - a.gain)).map(l => `<tr><td>${carteHTML(l.id, alBonus(l.id).length ? ' ' + alTagCarte(l.id) : '')}</td><td class="n">${l.niveau}</td><td>${md(l.mode)}</td><td class="n">${ki(l.prix)}</td><td>${equipeHTML(l.ids, 1)}</td><td class="n">${g(l.gain)}</td><td class="n">${l.parMilleKi ?? '-'}</td><td>${verdict(l)}</td><td>${esc(l.proposer.join(', ') || '-')}</td></tr>`).join('') + '</table>';
   }
   setH('cons', h);
 }
@@ -1612,11 +1633,59 @@ function planRender() {
       <div style="margin-top:10px">${Object.entries(c1.gains).map(ligne).join('')}${sans.length ? `<div class="sy-row"><div class="x">${sans.join(', ')} : rien de plus avec ${c1.ids.length > 1 ? 'ces cartes' : 'cette carte'}.</div></div>` : ''}</div></div></div></div>`;
   } else p += `<div class="card"><h2>1. Carte à monter</h2><div class="muted">${j.modes.length ? 'Aucune carte à monter ne fait progresser un mode : tes trios utiles sont déjà au niveau 99.' : 'Lance d’abord un calcul (Campagne, Tour ou Raid).'}</div></div>`;
   const bans = j.bannieres || [], gt = (j.guetter || []).slice(0, 3), aCalc = bans.some(b => b.verdict !== 'tirer' && b.verdict !== 'garder');
-  const banL = b => `<div class="sy-row"><div><b>${esc(b.serie)}</b><div class="x">${b.pity ? 'pity ' + esc(b.pity) : ''}${b.pity && b.fin ? ' · ' : ''}${b.fin ? 'jusqu’au ' + new Date(b.fin).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) : ''}</div></div><div class="r">${b.verdict === 'tirer' ? `<b class="okc">Invoque</b><div class="x">${esc((b.utiles || []).join(', '))}</div>` : b.verdict === 'garder' ? '<b class="badc">Garde tes gemmes</b>' : '<span class="muted" style="font-size:12px">pas encore calculé</span>'}</div></div>`;
+  const banL = b => `<div class="sy-row"><div><b>${esc(b.serie)}</b><div class="x">${(a => a ? `album ${a.pc} %${a.paliers.find(p => !p.atteint) ? `, prochain palier ${a.paliers.find(p => !p.atteint).st} % à +${a.paliers.find(p => !p.atteint).manque}` : ''} · ` : '')(alSerie(b.serie))}${b.pity ? 'pity ' + esc(b.pity) : ''}${b.pity && b.fin ? ' · ' : ''}${b.fin ? 'jusqu’au ' + new Date(b.fin).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) : ''}</div></div><div class="r">${b.verdict === 'tirer' ? `<b class="okc">Invoque</b><div class="x">${esc((b.utiles || []).join(', '))}</div>` : b.verdict === 'garder' ? '<b class="badc">Garde tes gemmes</b>' : '<span class="muted" style="font-size:12px">pas encore calculé</span>'}</div></div>`;
   p += `<div class="sp"></div><div class="grid g2"><div class="card"><h2>2. Bannières</h2>${bans.length ? bans.map(banL).join('') : '<div class="muted">Ouvre le jeu avec le script : il envoie les bannières ouvertes au PC.</div>'}
     ${aCalc ? `<div style="margin-top:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button data-act="conseils" onclick="lancer('conseils')">Calculer : invoquer ou garder ?</button><span class="muted" style="font-size:12px">Conseils de cartes · une réponse par bannière</span></div>` : ''}</div>
     <div class="card"><h2>3. À guetter</h2>${gt.length ? gt.map(g => `<div class="sy-row">${g.ids ? g.ids.map(x => pf(x)).join('') : ''}<div><b>${esc(g.titre)}</b><div class="x">${esc(g.texte || '')}</div></div></div>`).join('') : '<div class="muted">Rien à guetter pour l’instant.</div>'}</div></div>`;
   setH('syProg', p);
+}
+// ---------- 5.68 : albums 2.0 et mini-collections (/api/albums) ----------
+const AL = { j: null, t: 0, f: 'proches', q: '' };
+async function alCharger(force) { if (!force && Date.now() - AL.t < 60000) { alRender(); return; } AL.t = Date.now(); try { AL.j = await api('/api/albums'); } catch (e) { AL.j = { err: e.message }; } alRender(); if (pageAct() === 'resultats') { planRender(); renderCons(); } }
+const alSerie = nom => AL.j?.albums?.find(a => a.nom === nom) || null;
+// Ce que l'achat ou l'invocation d'une carte apporte en plus : palier d'album franchi, mini-collection finie.
+const alBonus = id => AL.j?.parCarte?.[id] || [];
+const alGemmes = id => alBonus(id).reduce((a, b) => a + (b.gemmes || 0), 0) + alBonus(id).filter(b => b.type === 'mini').length * 0.1;
+const alTagCarte = id => alBonus(id).map(b => b.type === 'album' ? `<span class="al-tag mk" title="${esc(b.recompense)}">album ${esc(b.serie)} ${b.palier} % : +${b.gemmes} gemmes</span>` : `<span class="al-tag" title="${esc(b.recompense)}">finit « ${esc(b.nom)} »</span>`).join(' ');
+function alRender() {
+  const n = $('nbAlb'); if (n) n.textContent = AL.j?.totaux?.aReclamer ? AL.j.totaux.aReclamer : '';
+  if (pageAct() !== 'albums' || !$('alBox')) return;
+  const j = AL.j; if (!j) return setH('alBox', '<div class="card"><div class="muted">Chargement…</div></div>');
+  if (j.err) return setH('alBox', `<div class="card muted">${esc(j.err === 'aucune sauvegarde' ? 'Importe ta sauvegarde (page Sauvegarde) pour voir tes albums.' : j.err)}</div>`);
+  if (j.indisponible) return setH('alBox', '<div class="card muted">Le moteur du jeu installé date d’avant les Albums 2.0 : relance le téléchargement du moteur.</div>');
+  const T = j.totaux, nb = x => Math.round(x).toLocaleString('fr-FR');
+  let h = `<div class="card"><h2>Ce que tes albums te donnent <span class="r">sauvegarde du ${quand(j.t)}</span></h2>
+    ${j.reclamationsConnues ? '' : '<p class="warnc" style="font-size:13px;margin:0 0 10px">Ta sauvegarde ne dit pas encore ce que tu as déjà réclamé : mets le script à jour (5.68) puis renvoie ta sauvegarde. En attendant, les paliers atteints sont comptés comme à réclamer.</p>'}
+    <div class="al-kpis">${[[T.aReclamer, 'paliers à réclamer', `${T.atteints} atteints sur ${T.paliers}`], [T.gemmes, 'gemmes', 'dans ces paliers'], [T.invocations, 'invocations Shonen', 'paliers 25 %'], [T.cartes, 'SSR ou UR offertes', 'paliers 75 %'], [T.minisAReclamer, 'titres à réclamer', `${T.minisFinies} mini-collections finies sur ${T.minis}`], [T.nIntrouvables, 'cartes N introuvables', 'animes sans monde d’Aventure']].map(k => `<div class="al-kpi"><b>${nb(k[0])}</b>${k[1]}<br><small>${k[2]}</small></div>`).join('')}</div>
+    <p class="muted" style="font-size:12.5px;margin:10px 0 0">Chaque palier se réclame une fois. 25 % : 10 gemmes et 3 invocations Shonen (refusé si ta réserve dépasse 96 : invoque avant). 50 % : 20 gemmes, 200 pièces et 3 parchemins. 75 % : 30 gemmes et 1 SSR ou UR au hasard de l’album. 100 % : 50 gemmes, cadre d’avatar et 1 ticket d’échange. Moitié des gemmes pour un album de moins de 20 cartes. Le script t’amène au bouton Réclamer.</p></div>`;
+  const A = j.albums.map(a => ({ ...a, nx: a.paliers.find(p => !p.atteint), mk: a.manquantes.some(m => m.marche != null), ev: a.manquantes.some(m => m.envie) }));
+  const na = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), q = na(AL.q.trim()), F = { proches: () => true, monde: a => a.monde, marche: a => a.mk, envies: a => a.ev };
+  const L = A.filter(a => F[AL.f](a) && (!q || na(a.nom).includes(q))).sort((x, y) => (x.nx ? x.nx.manque : 999) - (y.nx ? y.nx.manque : 999) || y.pc - x.pc);
+  const ord = { N: 0, R: 1, SR: 2, SSR: 3, UR: 4, LR: 5 };
+  const ligne = a => {
+    const st = a.paliers.map(p => `<div class="al-st ${p.atteint ? 'ok' : p === a.nx ? 'next' : ''} ${p.reclame ? 'rec' : ''}">${p.st} %<br>${p.atteint ? (p.reclame ? 'réclamé' : p.reclame === false ? '<b>à réclamer</b>' : 'atteint') : '+' + p.manque + ' carte' + (p.manque > 1 ? 's' : '')}<br><b>${p.gemmes}</b> gemmes</div>`).join('');
+    const ms = [...a.manquantes].sort((x, y) => (x.bloquee - y.bloquee) || (y.envie - x.envie) || ((y.marche != null) - (x.marche != null)) || (ord[x.r] - ord[y.r]));
+    const src = m => m.bloquee ? '<span class="al-tag blk">N introuvable</span>' : [m.envie ? '<span class="al-tag ev">♡ envie</span>' : '', m.marche != null ? `<span class="al-tag mk">marché ${nb(m.marche)} Ki</span>` : '', m.banniere ? `<span class="al-tag bn">bannière ${esc(m.banniere)}</span>` : '', m.ticket ? '<span class="al-tag tk">ticket LR</span>' : '', m.aventure ? '<span class="al-tag dr">Aventure</span>' : '', m.r !== 'N' ? '<span class="al-tag">invocation Shonen</span>' : ''].join(' ');
+    return `<div class="al-alb"><div><h3>${esc(a.nom)}</h3><div>${a.possedees}/${a.total} · <b>${a.pc} %</b>${a.monde ? ' · <span class="muted">monde</span>' : ''}</div><div class="al-bar"><i style="width:${a.pc}%"></i></div>${a.plafond < 100 ? `<div class="muted" style="font-size:12px;margin-top:4px">Plafond ${a.plafond} % : ${a.bloquees} N introuvable${a.bloquees > 1 ? 's' : ''}</div>` : ''}</div>
+      <div><div class="al-steps">${st}</div>${ms.slice(0, 6).map(m => `<div class="al-src">${carteHTML(m.id)} <span class="muted">${m.r}</span> ${src(m)}</div>`).join('')}${ms.length > 6 ? `<details><summary class="muted" style="font-size:12px;cursor:pointer">+ ${ms.length - 6} autres</summary>${ms.slice(6).map(m => `<div class="al-src">${carteHTML(m.id)} <span class="muted">${m.r}</span> ${src(m)}</div>`).join('')}</details>` : ''}</div></div>`;
+  };
+  const fb = (k, t) => `<a class="${AL.f === k ? 'on' : ''}" onclick="AL.f='${k}';alRender()">${t}</a>`;
+  h += `<div class="sp"></div><div class="card"><h2>Albums <span class="r">du plus proche au plus loin du prochain palier</span></h2>
+    <div class="sub" style="margin-bottom:10px">${fb('proches', 'Tous')}${fb('monde', 'Avec un monde d’Aventure')}${fb('marche', 'Carte manquante au marché')}${j.envies?.length ? fb('envies', '♡ Mes envies') : ''}</div>
+    <div class="search" style="max-width:320px;margin-bottom:6px"><input type="search" id="alQ" placeholder="Chercher un anime" value="${esc(AL.q)}" oninput="AL.q=this.value;alRender()"></div>
+    ${L.map(ligne).join('') || '<div class="muted">Aucun album.</div>'}</div>`;
+  h += `<div class="sp"></div><div class="card"><h2>D’où viennent les cartes manquantes <span class="r">règles du moteur</span></h2>
+    <div class="al-src"><span class="al-tag dr">Aventure</span> les combats lâchent une N, R ou SR de l’anime du monde (1 chance sur 2 par tirage, 2 tirages en Cauchemar). Seuls ${j.albums.filter(a => a.monde).length} animes ont un monde.</div>
+    <div class="al-src"><span class="al-tag blk">N introuvable</span> les invocations ne donnent jamais de N : les N des animes sans monde ne s’obtiennent nulle part aujourd’hui.</div>
+    <div class="al-src"><span class="al-tag">invocation Shonen</span> une carte R à LR au hasard parmi tous les animes. <span class="al-tag bn">bannière</span> R à LR de l’anime de la bannière ouverte.</div>
+    <div class="al-src"><span class="al-tag tk">ticket LR</span> une LR au hasard parmi les ${T.lrAlbums} des albums : il t’en manque ${T.lrManquantes}, un ticket fait donc avancer un album ${T.ticketUtile} fois sur 100.</div>
+    <div class="al-src"><span class="al-tag mk">marché</span> prix le plus bas vu dans ta dernière sauvegarde (SSR, UR, LR).</div>
+    <p class="muted" style="font-size:12.5px;margin:8px 0 0">Mesuré le 28/11 : farmer une SR précise coûte des centaines de combats, et acheter une carte rien que pour un palier ne rembourse pas les gemmes (une LR à 1 500 Ki pour 30 gemmes). Dans Progresser, quand deux lots du marché se valent pour tes trios, celui qui fait passer un palier passe devant.</p></div>`;
+  const M = [...j.minis].sort((x, y) => (y.suivie - x.suivie) || ((y.pc === 100 && y.reclame !== true) - (x.pc === 100 && x.reclame !== true)) || (x.bloquee - y.bloquee) || ((x.total - x.possedees) - (y.total - y.possedees)));
+  h += `<div class="sp"></div><div class="card"><h2>Mini-collections <span class="r">${T.minisFinies} finies sur ${T.minis} · récompense : un titre de profil</span></h2>
+    <div class="al-mini">${M.slice(0, 24).map(m => `<div class="al-mi ${m.pc === 100 ? 'done' : ''} ${m.bloquee ? 'blk' : ''} ${m.suivie ? 'suivie' : ''}"><div class="muted" style="font-size:11px">${esc(m.serie)}${m.suivie ? ' · suivie dans le jeu' : ''}</div><b>${esc(m.nom)}</b><div>${m.possedees}/${m.total}${m.pc === 100 ? (m.reclame ? ' · titre réclamé' : ' · <span class="okc">titre à réclamer</span>') : m.bloquee ? ' · bloquée par une N introuvable' : ''}</div>${m.pc < 100 ? `<div class="al-src" style="margin-top:4px">${m.manquantes.slice(0, 3).map(id => carteHTML(id)).join('')}${m.manquantes.length > 3 ? `<span class="muted">+${m.manquantes.length - 3}</span>` : ''}</div>` : ''}</div>`).join('')}</div>
+    ${M.length > 24 ? `<p class="muted" style="font-size:12px;margin:8px 0 0">Les ${M.length - 24} autres sont plus loin : tout est aussi dans l’écran Collection du jeu.</p>` : ''}</div>`;
+  const foc = document.activeElement?.id === 'alQ'; setH('alBox', h); if (foc) { const e = $('alQ'); e.focus(); e.setSelectionRange(e.value.length, e.value.length); }
 }
 // ---------- 5.63 : guide du palier de Transcendance (/api/guide) ----------
 const GP = { n: null, j: null };
@@ -2092,7 +2161,7 @@ addEventListener('hashchange', () => { if (location.hash === '#campagne' && !CP.
 campCharger();
 
 // ---------- refonte 5.13 : navigation, fond, mise a jour, tableau de bord, Tour, evenements, collection, fiche, recherche ----------
-const PAGES = { palier: ['Modes de jeu', 'Guide du palier'], regles: ['Outils', 'Règles et effets'], guides: ['Outils', 'Guides'], accueil: ['Accueil', 'Tableau de bord'], campagne: ['Modes de jeu', 'Campagne'], tour: ['Modes de jeu', "Tour de l'infini"], raid: ['Modes de jeu', 'Raids'], arene: ['Modes de jeu', 'Arène'], arene0: ['Modes de jeu', 'Arène'], event: ['Modes de jeu', 'Événements et guilde'], calculs: ['Analyses', 'Calculs'], resultats: ['Analyses', 'Progresser'], modele: ['Analyses', 'Le modèle'], script: ['Outils', 'Script'], sauvegarde: ['Outils', 'Sauvegarde'], journal: ['Outils', 'Journal'], nouveautes: ['Outils', 'Nouveautés et patchs'], reglages: ['Outils', 'Réglages'] };
+const PAGES = { palier: ['Modes de jeu', 'Guide du palier'], regles: ['Outils', 'Règles et effets'], guides: ['Outils', 'Guides'], accueil: ['Accueil', 'Tableau de bord'], campagne: ['Modes de jeu', 'Campagne'], tour: ['Modes de jeu', "Tour de l'infini"], raid: ['Modes de jeu', 'Raids'], arene: ['Modes de jeu', 'Arène'], arene0: ['Modes de jeu', 'Arène'], event: ['Modes de jeu', 'Événements et guilde'], calculs: ['Analyses', 'Calculs'], resultats: ['Analyses', 'Progresser'], albums: ['Analyses', 'Albums'], modele: ['Analyses', 'Le modèle'], script: ['Outils', 'Script'], sauvegarde: ['Outils', 'Sauvegarde'], journal: ['Outils', 'Journal'], nouveautes: ['Outils', 'Nouveautés et patchs'], reglages: ['Outils', 'Réglages'] };
 const NAV_DE = { nouveautes: 'journal' };
 const pageAct = () => (location.hash || '#accueil').slice(1);
 function route() {
@@ -2104,7 +2173,7 @@ function route() {
   const t = PAGES[p] || ['', p]; $('crumb').innerHTML = (t[0] ? esc(t[0]) + ' · ' : '') + `<b>${esc(t[1])}</b>`;
   document.body.classList.remove('menu'); vedette(); pageVue(p);
 }
-function pageVue(p) { if (p === 'campagne') syCampRender(); if (p === 'tour') syTourRender(); if (p === 'modele') mdRender(); if (p === 'accueil' && !MD.j) mdCharger(); if (p === 'tour') twRender(); if (p === 'raid') rdRender(); if (p === 'event') evRender(); if (p === 'sauvegarde') { if (!COL.j && !COL.charge) colCharger(); else colRender(); } }
+function pageVue(p) { if (p === 'campagne') syCampRender(); if (p === 'tour') syTourRender(); if (p === 'modele') mdRender(); if (p === 'accueil' && !MD.j) mdCharger(); if (p === 'tour') twRender(); if (p === 'raid') rdRender(); if (p === 'event') evRender(); if (p === 'sauvegarde') { if (!COL.j && !COL.charge) colCharger(); else colRender(); } if (p === 'albums' || p === 'resultats') alCharger(); }
 const menu = () => document.body.classList.toggle('menu');
 function fermer() { document.body.classList.remove('menu'); $('drawer').classList.remove('on'); $('kbar').classList.remove('on'); $('veil').classList.remove('on'); }
 const voile = () => $('veil').classList.add('on');

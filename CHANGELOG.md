@@ -4,6 +4,17 @@ Les versions les plus récentes en premier. Les versions 1.x à 3.x sont résum�
 
 ---
 
+## 5.68.0
+
+Albums 2.0 et mini-collections (règles lues dans le moteur V2 W-nys6m9, 28/11 ; maquette validée).
+
+- **Page Albums** (Analyses) : les 38 albums, du plus proche au plus loin du prochain palier (25, 50, 75, 100 %), avec les gemmes et la récompense de chaque palier, ce qui est atteint, réclamé ou à réclamer. Pour chaque carte manquante : prix le plus bas au marché, bannière ouverte, ticket LR, drop d'Aventure (N, R, SR de l'anime du monde), invocation Shonen, liste d'envies du jeu. Filtres (monde d'Aventure, carte au marché, envies) et recherche. Mini-collections (titre de profil) : finies, à réclamer, bloquées, suivie dans le jeu. `GET /api/albums`, `lib/albums.mjs`, rien n'est simulé.
+- **N introuvables** : les invocations ne donnent jamais de N et les combats d'Aventure ne lâchent que les cartes de l'anime du monde (12 mondes). Les N des 26 autres animes ne s'obtiennent donc nulle part : leur album affiche son plafond (ex. 53 % pour Spy x Family).
+- **Script, à récupérer** : le rappel des albums suivait la règle d'avant la V2 (album à 100 %, `S.albums`) et ne signalait plus rien. Il compte maintenant les paliers atteints et pas encore réclamés (`collectionV2.claims`), leurs gemmes et invocations, les mini-collections finies, et prévient si la réserve Shonen dépasse 96 (le palier 25 % serait refusé). Calcul gardé 30 s.
+- **Export** : paliers et mini-collections déjà réclamés, liste d'envies, mini-collection suivie, anciens albums V1 (pour les 10 gemmes déduites au 100 %).
+- **Progresser** : dans le marché, à gain égal pour tes trios (0,5 pt près), le lot qui fait passer un palier d'album passe devant et le dit ; chaque bannière rappelle le pourcentage de son album et son prochain palier.
+- **Tests** : `tests-puissance.mjs` passe à 45 tests (11 pour les albums, faux moteur).
+
 ## 5.67.0
 
 Raids, boss de guilde et Boss mondial lus dans le moteur V2 (W-nys6m9, 28/11).
