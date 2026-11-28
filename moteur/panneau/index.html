@@ -185,11 +185,19 @@
   .pf.r-UR::before { content: ""; position: absolute; inset: 0; z-index: 2; background: radial-gradient(120% 60% at 50% 110%, rgba(255,75,62,.35), transparent 60%); pointer-events: none; }
   @keyframes lr { 50% { box-shadow: 0 0 18px -2px rgba(247,197,72,.75); } }
   @keyframes sheen { 0% { background-position: 130% 0; } 60%, 100% { background-position: -30% 0; } }
+  .pf.kx::after { box-shadow: inset 0 0 0 2px var(--rc), inset 0 0 0 4px rgba(0,0,0,.5), inset 0 0 0 5px var(--rc); }
+  .pf.kx b { position: absolute; top: 0; right: 0; z-index: 4; font: 400 11px/1 var(--head); padding: 2px 4px 1px 5px; color: #14161c; background: var(--rc); border-bottom-left-radius: 6px; }
+  .pf.big.kx::after { box-shadow: inset 0 0 0 3px var(--rc), inset 0 0 0 5px rgba(0,0,0,.5), inset 0 0 0 6px var(--rc); }
+  .pf.big.kx b { font-size: 15px; padding: 4px 7px 3px 9px; border-bottom-left-radius: 10px; }
+  .pf.r-MR { --rc: #fff; } .pf.r-MR::after { box-shadow: none; border: 2px solid transparent; background: linear-gradient(135deg, #ff7ad9, #ffe066, #6ff7c8, #6fb8ff, #c77dff) border-box; -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+  .pf.big.r-MR::after { border-width: 3px; }
+  .pf.r-MR i span { background: linear-gradient(90deg, #ff7ad9, #ffe066, #6ff7c8, #6fb8ff, #c77dff); -webkit-background-clip: text; background-clip: text; color: transparent; }
   .pf.big { width: 118px; height: 158px; border-radius: 14px; }
   .pf.big i { font-size: 11px; padding: 26px 0 7px; letter-spacing: 2px; } .pf.big .ini { font-size: 34px; }
   .pf.big::after { box-shadow: inset 0 0 0 3px var(--rc), inset 0 0 0 4px rgba(0,0,0,.45); }
   .tm { display: flex; align-items: center; gap: 5px; } .tm .tmn { margin-left: 8px; line-height: 1.35; }
   .tm.sm .pf { width: 30px; height: 40px; border-radius: 6px; } .tm.sm .pf i { display: none; }
+  .tm.sm .pf.kx b { font-size: 8px; padding: 1px 3px 0 3px; border-bottom-left-radius: 4px; }
   .ic { width: 18px; height: 18px; flex: 0 0 auto; vertical-align: -3px; margin-right: 8px; color: var(--acc2); }
   .sub a .ic { width: 15px; height: 15px; margin-right: 6px; vertical-align: -2px; }
   /* --- equipe phare (tableau de bord) --- */
@@ -1058,7 +1066,9 @@ const carte = x => { const id = typeof x === 'number' || /^\d+$/.test(String(x))
 function pf(x, big) {
   const c = carte(x), ini = c.n.replace(/\(.*\)/, '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
   const t = big === true ? ' big' : big ? ' ' + big : '';
-  return `<span class="pf r-${c.r || 'N'}${t}"${c.id ? ` data-id="${c.id}"` : ''} title="${esc(c.n)}${c.r ? ' · ' + c.r : ''}${c.s ? ' · ' + esc(c.s) : ''}"><span class="ini">${esc(ini)}</span>${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}${c.r ? `<i>${c.r}</i>` : ''}</span>`;
+  // 5.66.1 : badge de la classe V2 (MR : liseré arc-en-ciel ; LR-X, UR-X, SSR-X : coin X et double liseré).
+  const k = c.k || c.r, mr = k === 'MR', estX = /-X$/.test(k || ''), cl = mr ? 'MR' : c.r || 'N';
+  return `<span class="pf r-${cl}${estX ? ' kx' : ''}${t}"${c.id ? ` data-id="${c.id}"` : ''} title="${esc(c.n)}${k ? ' · ' + k : ''}${c.s ? ' · ' + esc(c.s) : ''}"><span class="ini">${esc(ini)}</span>${c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}${estX ? '<b>X</b>' : ''}${k ? `<i>${mr ? '<span>MR</span>' : k}</i>` : ''}</span>`;
 }
 const eqList = v => Array.isArray(v) ? v : String(v || '').split(' / ').filter(Boolean);
 const equipeHTML = (v, sm) => { const L = eqList(v); return `<div class="tm${sm ? ' sm' : ''}">${L.map(x => pf(x)).join('')}<span class="tmn">${L.map(x => esc(carte(x).n)).join(' / ')}</span></div>`; };

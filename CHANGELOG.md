@@ -4,6 +4,10 @@ Les versions les plus récentes en premier. Les versions 1.x à 3.x sont résum�
 
 ---
 
+## 5.67.1
+
+- Panneau : badge de la classe V2 sur chaque portrait (Ta collection, fiche, tableaux). MR : liseré arc-en-ciel et badge MR (avant : badge LR) ; LR-X, UR-X, SSR-X : coin « X », double liseré et badge de la classe. Maquette validée le 28/11.
+
 ## 5.67.0
 
 Raids, boss de guilde et Boss mondial lus dans le moteur V2 (W-nys6m9, 28/11).
