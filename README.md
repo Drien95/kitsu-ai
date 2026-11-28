@@ -2,7 +2,7 @@
 
 Conseiller et guide complet pour **KITSU** (kitsu.games), le jeu de cartes anime au tour par tour.
 
-Version documentée : **5.68.1**. Historique détaillé : `CHANGELOG.md`. Dépôt public : https://github.com/Drien95/kitsu-ai (copie locale : `C:\Project\PROJECT_KITSU`).
+Version documentée : **5.68.2**. Historique détaillé : `CHANGELOG.md`. Dépôt public : https://github.com/Drien95/kitsu-ai (copie locale : `C:\Project\PROJECT_KITSU`).
 
 ## Télécharger
 
@@ -742,6 +742,7 @@ Ouvrir la console (F12) sur kitsu.games :
 | 5.21.0 | Plan d'XP et de bannière unique : toutes tes montées et tes gemmes pesées sur la Campagne Cauchemar, la Tour, le Raid (et l'Arène avec le script privé), coût en XP compris ; score « modèle parfait » sur 100 ; le script donne les parchemins à la carte n°1 |
 | 5.22.0 | Base commune (coupée par défaut) : les calculs Campagne peuvent être partagés entre joueurs, chaque résultat est rejoué par un autre PC avant d'être utilisé, ton calcul saute ce que les autres ont déjà résolu avec tes cartes ; IA commune publiée (`poids-communs.json`) ; serveur Cloudflare gratuit dans `partage/` |
 | 5.22.1 | Base commune : les lots sont stockés dans D1 (gratuit, sans carte bancaire) au lieu de R2, qui exige un moyen de paiement |
+| 5.68.2 | Règles et effets : nouvel onglet V2 (limite de puissance et coûts lus dans le moteur, Transcendance, Éveil, cartes X, doublons, collectif mixte, marché, tickets, énergie, quêtes, raids, Boss mondial, albums). |
 | 5.68.1 | Collectifs : le bonus mixte V2 (+5 % si 2 raretés ou plus) compté dans le choix des 6 collectifs et affiché avec la vraie valeur. |
 | 5.68.0 | Albums 2.0 et mini-collections : page Albums (paliers, récompenses à réclamer, sources des cartes manquantes, N introuvables), rappel du script pour les paliers V2, export des réclamations et de la liste d'envies, départage du marché par palier. |
 | 5.67.1 | Badges des classes V2 sur les portraits du panneau : MR (liseré arc-en-ciel), LR-X, UR-X et SSR-X (coin X, double liseré). |

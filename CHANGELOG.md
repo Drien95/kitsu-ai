@@ -4,6 +4,11 @@ Les versions les plus récentes en premier. Les versions 1.x à 3.x sont résum�
 
 ---
 
+## 5.68.2
+
+- Règles et effets : onglet « V2 : Transcendance et plus ». Lu dans le moteur à chaque version (`lib/fiche.mjs`, champ `v2` de `/api/fiche`) : plafonds de puissance par nombre de Transcendances, coût d'1, 2 et 3 cartes par classe, niveau d'Éveil du compte, nombre de cartes par classe (MR, LR-X, X), collectif mixte, raids, Boss mondial, règles du marché, albums, énergie max. Explications des règles lues dans le code du jeu le 28/11 (Transcendance, Souvenirs, Éveil des cartes, doublons, tickets LR, quêtes, Cauchemar).
+- Progression : niveau 100 pour une carte éveillée, +5 % du collectif mixte.
+
 ## 5.68.1
 
 - Collectifs : bonus mixte V2 lu dans le moteur (`G.linkPct` : +5 au % d'un lien dont les cartes présentes dans le trio ont au moins 2 raretés, rareté de la carte de base pour une X). Le crible des 6 collectifs (`lib/liens.mjs`) compare maintenant les totaux avec ce bonus ; libellés de Campagne, de Cartes et conseils et liens de la fiche avec la vraie valeur. Le choix par défaut du jeu reste sur le % brut (`linkOrder`).

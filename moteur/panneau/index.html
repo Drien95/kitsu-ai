@@ -914,7 +914,7 @@
   <section class="page" id="p-regles">
     <div class="eyebrow">Outils</div>
     <h1>Règles et effets</h1>
-    <p class="lead">Tous les statuts (malus, bonus, protections), les règles du combat, les passifs et la progression, lus dans le moteur du jeu. La page suit chaque nouvelle version du jeu ; un statut que KitsuAI ne connaît pas encore est marqué « nouveau ».</p>
+    <p class="lead">Tous les statuts (malus, bonus, protections), les règles du combat, les passifs, la progression et les règles de la V2 (Transcendance, limite de puissance, Éveil, marché, raids), lus dans le moteur du jeu. La page suit chaque nouvelle version du jeu ; un statut que KitsuAI ne connaît pas encore est marqué « nouveau ».</p>
     <div id="rgBody"></div>
   </section>
   <section class="page" id="p-sauvegarde">
@@ -1560,7 +1560,7 @@ function rgRender() {
   if (!j) { el.innerHTML = '<div class="skel"></div>'; return; }
   if (j.err) { el.innerHTML = `<div class="card"><div class="muted">Lecture impossible : ${esc(j.err)}</div></div>`; return; }
   const q = RG.q.toLowerCase(), tab = (k, n) => `<a class="${RG.vue === k ? 'on' : ''}" onclick="rgSet('vue','${k}')">${n}</a>`;
-  let h = `<div class="row" style="gap:12px;flex-wrap:wrap;margin-bottom:14px"><div class="seg">${tab('statuts', `Statuts (${j.statuts.length})`)}${tab('combat', 'Règles du combat')}${tab('passifs', `Passifs (${j.passifs.length})`)}${tab('progression', 'Progression')}</div>${RG.vue === 'statuts' || RG.vue === 'passifs' ? `<input id="rgQ" style="min-width:260px;background:var(--panel);border:1px solid var(--line);color:var(--txt);padding:8px 12px;border-radius:10px;font:inherit" placeholder="Chercher" value="${esc(RG.q)}" oninput="rgSet('q',this.value)">` : ''}<span class="muted" style="margin-left:auto;font-size:12px">Lu dans le moteur du jeu ${esc(j.version)}</span></div>`;
+  let h = `<div class="row" style="gap:12px;flex-wrap:wrap;margin-bottom:14px"><div class="seg">${tab('statuts', `Statuts (${j.statuts.length})`)}${tab('combat', 'Règles du combat')}${tab('passifs', `Passifs (${j.passifs.length})`)}${tab('progression', 'Progression')}${tab('v2', 'V2 : Transcendance et plus')}</div>${RG.vue === 'statuts' || RG.vue === 'passifs' ? `<input id="rgQ" style="min-width:260px;background:var(--panel);border:1px solid var(--line);color:var(--txt);padding:8px 12px;border-radius:10px;font:inherit" placeholder="Chercher" value="${esc(RG.q)}" oninput="rgSet('q',this.value)">` : ''}<span class="muted" style="margin-left:auto;font-size:12px">Lu dans le moteur du jeu ${esc(j.version)}</span></div>`;
   if (RG.vue === 'statuts') {
     const L = j.statuts.filter(s => !q || (s.nom + ' ' + s.id + ' ' + rgTexte(s)).toLowerCase().includes(q));
     const groupe = (titre, f) => { const G2 = L.filter(f); return G2.length ? `<h3 class="cat">${titre} (${G2.length})</h3><div class="grid g2">${G2.map(s => `<div class="card" style="padding:12px 14px"><div class="row" style="gap:10px;align-items:center"><span style="display:inline-grid;place-items:center;min-width:34px;height:34px;border-radius:8px;background:${esc(s.couleur)}22;color:${esc(s.couleur)};font-weight:800">${esc(s.kanji)}</span><b>${esc(s.nom)}</b><span class="muted" style="font-size:11px">${esc(s.id)}</span>${RG_DESC[s.id] ? '' : '<span class="pill" style="color:var(--warn)">nouveau</span>'}</div><div style="margin-top:6px;font-size:13px">${esc(rgTexte(s))}</div><div class="muted" style="font-size:11.5px;margin-top:4px">${[s.nonPurgeable && 'ne se purge pas', s.nonDissipable && 'ne se dissipe pas', s.cumulable && 'cumulable', s.valeurReglable && 'valeur réglée par le kit qui le pose'].filter(Boolean).join(' · ')}</div></div>`).join('')}</div><div class="sp"></div>` : ''; };
@@ -1591,13 +1591,47 @@ function rgRender() {
     const fx = f => !f ? '' : Object.entries(f).map(([qui, o]) => `<span class="pill">${{ self: 'soi', team: 'équipe', foe: 'adversaires' }[qui] || qui} : ${Object.entries(o).map(([k, v]) => `${{ atk: 'ATK', def: 'DEF', spd: 'VIT', hp: 'PV', crit: 'critique' }[k] || k} ${v > 0 ? '+' : ''}${v}${k === 'energy' ? ' points d’énergie au départ' : ' %'}`).join(', ')}</span>`).join(' ');
     const L = j.passifs.filter(p => !q || (p.nom + ' ' + p.desc).toLowerCase().includes(q));
     h += `<div class="card"><table class="c3t"><tr><th>Passif</th><th>Effet</th><th>Bonus fixes</th></tr>${L.slice(0, 300).map(p => `<tr><td><b>${esc(p.nom)}</b></td><td style="font-size:13px">${esc(p.desc)}</td><td>${fx(p.fx)}</td></tr>`).join('')}</table></div>`;
+  } else if (RG.vue === 'v2') {
+    // 5.68.2 : regles de la V2. Chiffres lus dans le moteur (/api/fiche v2) ; explications lues dans son code le 28/11/2026.
+    const V = j.v2 || {}, li = (t, d) => `<tr><td style="width:210px"><b>${t}</b></td><td>${d}</td></tr>`, nb = x => x == null ? '-' : Number(x).toLocaleString('fr-FR');
+    if (!V.present) h += '<div class="card"><div class="muted">Ce moteur du jeu n’a pas encore la V2 (Transcendance, limite de puissance). Mets à jour le moteur dans Calculs.</div></div>';
+    else {
+      const P = V.puissance;
+      h += `<div class="grid g2"><div class="card"><h2>Limite de puissance des équipes</h2><table class="c3t">
+        ${li('Règle', `La somme des coûts des 3 cartes ne doit pas dépasser le plafond du compte${P && !P.actif ? ' (coupée dans ce moteur)' : ''}. Elle s’applique en Campagne, Tour, boss de guilde et Boss mondial, pas en raid.`)}
+        ${P ? li('Plafond', P.plafonds.filter(x => x.plafond != null).map(x => `${x.transcendances} : <b>${x.plafond}</b>`).join(' · ') + ' (par nombre de Transcendances)') : ''}
+        ${P ? li('Coût des cartes', `<table class="c3t" style="margin:0"><tr><th>Classe</th><th class="n">Cartes</th><th class="n">1 carte</th><th class="n">2</th><th class="n">3</th></tr>${P.couts.map(c => `<tr><td>${esc(c.classe)}</td><td class="n">${nb(c.cartes)}</td><td class="n">${nb(c.une)}</td><td class="n">${nb(c.deux)}</td><td class="n">${nb(c.trois)}</td></tr>`).join('')}</table><div class="muted" style="font-size:12px">2 ou 3 cartes de la même classe : la 3e LR coûte 4 de plus, chaque MR après la 1re coûte 12 de plus.</div>`) : ''}
+        </table></div><div class="card"><h2>Transcendance</h2><table class="c3t">
+        ${li('Quand', 'Compte au niveau 100, aucune montée de Tour en cours.')}
+        ${li('Tu gardes', 'MR et LR-X d’office, éditions et exclusives de raid, 5 cartes au choix et 1 UR ou SSR. Une LR choisie passe en LR-X au hasard. Gardés aussi : or, tickets, pity, essences.')}
+        ${li('Tu perds', 'Les autres cartes, la réserve de Ki (dépense-la avant), le niveau de compte, les étoiles de Campagne, le record de Tour, les quêtes (sauf pass).')}
+        ${li('Tu gagnes', '25 % des Ki dépensés depuis la dernière Transcendance, XP ×(1 + 0,5 par Transcendance) (compte : ×3 au plus), +5 énergie max, un plafond de puissance plus haut, l’Éveil du compte, 7 jours de Souvenirs.')}
+        ${li('Souvenirs', 'Bannières ouvertes 7 jours après la Transcendance. MR à 0,01 %, LR de la bannière garantie au 50e tirage (pity).')}
+        </table></div></div><div class="sp"></div><div class="grid g2"><div class="card"><h2>Éveil</h2><table class="c3t">
+        ${li('Éveil du compte', 'Bonus de combat sur toutes tes cartes selon le nombre de Transcendances (5 au plus). Bonus cumulés des niveaux I à V : ATK et DEF 6, 6, 6, 10, 10 % ; PV 0, 8, 8, 8, 14 % ; critique 0, 0, 5, 5, 8 points.' + (V.eveil ? ' Niveau lu dans le moteur : ' + V.eveil.map(e => `${e.transcendances} T : ${e.aw}`).join(' · ') + '.' : ''))}
+        ${li('Éveil d’une carte', 'Après une Transcendance, carte à 7 étoiles et niveau 99. Coût en essences : SSR 40, UR 60, LR 100, MR 300 (130 essences par semaine au plus). Une carte normale passe en X : ATK et DEF ×1,2, étoiles remises à 0 ; une LR devient LR-X avec un 2e passif. Édition, raid ou MR : +10 % et niveau 100.')}
+        ${li('Cartes du jeu', Object.entries(V.cartes || {}).map(([k, n]) => `${esc(k)} ${nb(n)}`).join(' · '))}
+        ${li('Doublons', 'Une copie reçue compte +1 copie ; la fusion donne +1 étoile par copie (jamais les étoiles de la copie), 7 au plus (+2 % de stats par étoile), puis des parchemins.')}
+        </table></div><div class="card"><h2>Collectifs, marché, énergie</h2><table class="c3t">
+        ${li('Collectif mixte', V.collectifMixte ? '+5 % sur un lien quand ses cartes présentes dans le trio ont au moins 2 raretés (rareté de la carte de base pour une X). Le choix par défaut du jeu reste sur le % sans ce bonus.' : 'Absent de ce moteur.')}
+        ${li('Marché', V.marche ? `Règles du moteur : ${esc(Object.entries(V.marche).filter(([, v]) => typeof v !== 'object').map(([k, v]) => `${k} ${v}`).join(', '))}. Prix minimum par rareté, commission de 10 % payée par le vendeur, carte achetée bloquée 24 h (vente et échange), elle garde son niveau et ses étoiles.` : '12 annonces, 3 enchères, 3 ventes par 10 h, enchère de 24 h, commission de 10 %, carte reçue bloquée 24 h.')}
+        ${li('Tickets LR', 'Une LR au hasard parmi celles du jeu, chances égales, sans pity ni date de fin ; gardés à la Transcendance.')}
+        ${li('Énergie', `${V.energieMax ? V.energieMax + ' au plus sans Transcendance, ' : ''}+5 par Transcendance, +1 toutes les 10 min. Réserve plafonnée à 99 : la boutique refuse un achat qui la dépasserait, le surplus des quêtes et des niveaux est perdu.`)}
+        ${li('Quêtes', '6 quotidiennes (1 Ki chacune, +2 Ki et +100 XP de pass si les 6 sont faites), série de connexion de 7 jours (61 Ki), onglets PvP et Collection.')}
+        </table></div></div><div class="sp"></div><div class="card"><h2>Modes</h2><table class="c3t">
+        ${V.raids ? li('Raids', `${V.raids.map(esc).join(', ')}. 3 règles en plus par raid (une par boss), sans limite de puissance.`) : ''}
+        ${V.bossMondial ? li('Boss mondial', `Du lundi 0 h au dimanche 22 h, 3 essais par jour, 12 cycles, barre de ${nb(V.bossMondial.barre || 300000)} PV au plus par combat, niveau commun à tous les joueurs, limite de puissance appliquée.`) : ''}
+        ${V.albums ? li('Albums', `Paliers ${V.albums.paliers.join(', ')} % par anime (gemmes, invocations, carte au hasard de l’album, cadre et ticket d’échange) ; ${nb(V.albums.minis)} mini-collections (un titre à 100 %).`) : ''}
+        ${li('Cauchemar', 'Les ennemis sont remontés sur l’ATK, la DEF et les PV de ton trio : monter tes niveaux les renforce aussi.')}
+        </table></div>`;
+    }
   } else {
     const p = j.progression;
     h += `<div class="grid g2"><div class="card"><h2>Cartes</h2><table class="c3t">
-      <tr><td><b>Niveau</b></td><td>1 à ${p.niveauMax} : +2 % de stats par niveau.</td></tr>
+      <tr><td><b>Niveau</b></td><td>1 à ${p.niveauMax} : +2 % de stats par niveau.${j.v2?.present ? ' 100 pour une carte éveillée.' : ''}</td></tr>
       <tr><td><b>Étoiles</b></td><td>0 à ${p.etoilesMax} : +2 % de stats par étoile.</td></tr>
       <tr><td><b>Synergie de série</b></td><td>+${Math.round(p.synergieSerie * 100)} % par autre carte de la même série dans le trio, +${Math.round(p.synergieSerie * p.synergieMax * 100)} % au plus.</td></tr>
-      <tr><td><b>Collectifs</b></td><td>${j.collectifs.total} collectifs, ${p.collectifsMax} actifs au plus par carte (choisis dans le jeu). Chacun donne un bonus de stat quand ses cartes sont réunies.</td></tr>
+      <tr><td><b>Collectifs</b></td><td>${j.collectifs.total} collectifs, ${p.collectifsMax} actifs au plus par carte (choisis dans le jeu). Chacun donne un bonus de stat quand ses cartes sont réunies.${j.v2?.collectifMixte ? ' +5 % si les cartes du lien ont au moins 2 raretés.' : ''}</td></tr>
       <tr><td><b>Raretés</b></td><td>${j.rarete.map(r => `<b style="color:${esc(r.couleur)}">${esc(r.nom)}</b>`).join(' · ')}</td></tr></table></div>
       <div class="card"><h2>Collectifs par série</h2><div style="max-height:360px;overflow:auto"><table class="c3t">${j.collectifs.parSerie.map(s => `<tr><td>${esc(s.serie)}</td><td class="n">${s.n}</td></tr>`).join('')}</table></div></div></div>`;
   }
