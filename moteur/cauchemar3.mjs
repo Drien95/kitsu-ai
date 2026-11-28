@@ -395,7 +395,7 @@ if (!arg('sans-collectifs') && G.activeLinks && G.linkKey) for (const x of tops[
     const base = await note3(tr, choix), alt = []; for (const y of crible.slice(0, 4)) alt.push({ c: y.c, ...(await note3(tr, { ...choix, [id]: y.c })) });
     alt.sort((a, b) => b.p - a.p); const best = alt[0], utile = best && best.p - base.p > 2 * Math.hypot(best.se, base.se);
     if (utile) choix[id] = best.c;
-    const label = k => { const l = mine.find(m => G.linkKey(m) === k); return l ? `${l.name} (+${l.pct} % ${l.stat})` : k; };
+    const label = k => { const l = mine.find(m => G.linkKey(m) === k); return l ? `${l.name} (+${typeof G.linkPct === 'function' ? G.linkPct(l, tr) : l.pct} % ${l.stat})` : k; };
     lignes.push({ carte: nom(id), possibles: mine.length, avant: +(100 * base.p).toFixed(1), apres: +(100 * (best?.p ?? base.p)).toFixed(1), utile: !!utile, conseil: (best?.c || []).map(label) });
   }
   if (lignes.length) collectifs.push({ equipe: tr.map(nom), cartes: lignes });

@@ -102,4 +102,11 @@ t('--raretes : noms V2, ancien LR,UR,SSR et vide', raretesChoisies('SSR,MR').joi
   t('mini-collections : finie, bloquee par une N sans monde', R.minis[0].pc === 100 && R.minis[1].bloquee && R2.minis[0].reclame === true);
   t('albums : moteur d avant la V2', albums({}, { owned }).indisponible === true);
 }
+// 5.68.1 : collectif mixte V2 (+5 si 2 raretes ou plus parmi les cartes du lien dans le trio), compte dans le crible.
+{ const { profilsLiens, pctLien } = await import('./lib/liens.mjs');
+  const LI = [{ series: 's', name: 'a', stat: 'atk', pct: 15, ids: [1, 2], i: 0 }, { series: 's', name: 'b', stat: 'def', pct: 15, ids: [1, 3], i: 1 }];
+  const Gf = { LINK_CAP: 1, activeLinks: () => LI, linkOrder: (a, b) => b.pct - a.pct || a.i - b.i, linkKey: l => l.series + '|' + l.name, linkPct: (l, t) => l.ids.includes(2) ? l.pct + 5 : l.pct };
+  const P = profilsLiens(Gf, [1, 2, 3], 1);
+  t('collectifs : % mixte du jeu (linkPct) dans le crible, % brut garde', P.liens[0].pct === 20 && P.liens[0].pctBrut === 15 && P.liens[1].pct === 15 && P.gardes.length === 2, JSON.stringify(P.liens.map(l => l.pct)));
+  t('collectifs : moteur sans linkPct, % brut', pctLien({}, LI[0], [1, 2]) === 15); }
 console.log(`\n${ok} reussi(s), ${ko} echec(s)`); process.exit(ko ? 1 : 0);

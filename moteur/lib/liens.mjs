@@ -16,8 +16,11 @@ export const STATS = ['atk', 'def', 'hp', 'crit', 'spd', 'energy'];
 const MONO = STATS.map(s => s !== 'spd'); // VIT comparee a egalite seulement
 
 // Liens actifs de la carte `id` dans le trio, et choix distincts par totaux de stats (un representant par total).
+// 5.68.1 : V2, bonus collectif mixte. Le jeu ajoute +5 au % d'un lien quand ses cartes presentes dans le trio ont au moins
+// 2 raretes (G.linkPct(lien, trio), applique seulement au combat ; linkOrder et linkPlan restent sur le % brut).
+export const pctLien = (G, l, trio) => { try { return typeof G.linkPct === 'function' ? +G.linkPct(l, trio) : l.pct; } catch { return l.pct; } };
 export function profilsLiens(G, trio, id, cap = G.LINK_CAP || 6) {
-  const liens = G.activeLinks(trio).filter(l => l.ids.includes(id)).sort(G.linkOrder);
+  const liens = G.activeLinks(trio).filter(l => l.ids.includes(id)).sort(G.linkOrder).map(l => ({ ...l, pctBrut: l.pct, pct: pctLien(G, l, trio) }));
   if (liens.length <= cap) return { liens, actifs: liens.length, tous: 1, distincts: [], gardes: [] };
   const v = liens.map(l => STATS.map(s => (s === l.stat ? l.pct : 0))), n = liens.length, par = new Map();
   let tous = 0;
