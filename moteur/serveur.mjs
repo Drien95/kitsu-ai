@@ -264,7 +264,11 @@ function puissanceTable(G, sv, ids) {
 // prix au plus le pity d'une banniere (LR garantie pour 2 500 Ki).
 function marcheConseil() {
   try { const M = readJ(D('resultats', 'conseils-ia.json'))?.marche; if (!M?.lots) return [];
-    const max = M.pity?.ki || 2500; return M.lots.filter(l => l.prix != null && l.gain > 0.5 && l.prix <= max).slice(0, 5).map(l => ({ id: l.id, prix: l.prix, gain: l.gain, mode: l.mode })); } catch { return []; }
+    // 5.66 : plus de plafond au pity (les exclusives et MR coutent plus) ; le Ki que tu as limite seul. Doublons 7 etoiles en tete.
+    const ok = x => x.budgetOk !== false;
+    const dbl = (M.doublons || []).filter(d => d.gain > 0.5 && ok(d)).slice(0, 3).map(d => ({ id: d.id, prix: d.cout, gain: d.gain, mode: 'doublons', copies: d.copies, vise: d.vise }));
+    const achats = M.lots.filter(l => l.prix != null && l.gain > 0.5 && ok(l)).sort((a, b) => b.gain - a.gain).slice(0, 5).map(l => ({ id: l.id, prix: l.prix, gain: l.gain, mode: l.mode }));
+    return [...dbl, ...achats].sort((a, b) => b.gain - a.gain).slice(0, 6); } catch { return []; }
 }
 function puissanceInfo(raretes) {
   const G = ENG?.G, sv = readJ(D('data', 'sauvegarde.json')); if (!G || !sv?.owned) return { err: 'moteur ou sauvegarde absents' };

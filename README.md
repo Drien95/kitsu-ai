@@ -2,7 +2,7 @@
 
 Conseiller et guide complet pour **KITSU** (kitsu.games), le jeu de cartes anime au tour par tour.
 
-Version documentée : **5.65.1**. Historique détaillé : `CHANGELOG.md`. Dépôt public : https://github.com/Drien95/kitsu-ai (copie locale : `C:\Project\PROJECT_KITSU`).
+Version documentée : **5.66.0**. Historique détaillé : `CHANGELOG.md`. Dépôt public : https://github.com/Drien95/kitsu-ai (copie locale : `C:\Project\PROJECT_KITSU`).
 
 ## Télécharger
 
@@ -742,6 +742,7 @@ Ouvrir la console (F12) sur kitsu.games :
 | 5.21.0 | Plan d'XP et de bannière unique : toutes tes montées et tes gemmes pesées sur la Campagne Cauchemar, la Tour, le Raid (et l'Arène avec le script privé), coût en XP compris ; score « modèle parfait » sur 100 ; le script donne les parchemins à la carte n°1 |
 | 5.22.0 | Base commune (coupée par défaut) : les calculs Campagne peuvent être partagés entre joueurs, chaque résultat est rejoué par un autre PC avant d'être utilisé, ton calcul saute ce que les autres ont déjà résolu avec tes cartes ; IA commune publiée (`poids-communs.json`) ; serveur Cloudflare gratuit dans `partage/` |
 | 5.22.1 | Base commune : les lots sont stockés dans D1 (gratuit, sans carte bancaire) au lieu de R2, qui exige un moyen de paiement |
+| 5.66.0 | Marché : doublons pour 7 étoiles (gain mesuré), toutes les cartes en vente (exclusives, MR), budget en Ki, étoiles du lot comptées. Quêtes V2 (onglets PvP et Collection, bonus des 6), énergie refusée au-dessus de 74 en boutique, tickets LR. |
 | 5.65.1 | Écran de démarrage en 3 étapes avec barres (mise à jour, moteur du jeu, serveur), mise à jour installée et KitsuAI relancé tout seul, vérification du moteur arrêtée au bout de 3 min. |
 | 5.65.0 | Marché V2 (prix en Ki, gain pour 1 000 Ki, comparé au pity), rush niveau 100 et quoi booster (Éveil des cartes) dans le guide du palier, XP de combat du plan selon le palier, classes V2 dans Ta collection, étapes V2 du guide du script (Transcendance, Souvenirs, Éveil, marché, essences). |
 | 5.64.1 | Un calcul à un autre palier joue avec l'Éveil du compte de ce palier (bonus de combat des Transcendances). |

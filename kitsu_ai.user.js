@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KitsuAI - conseiller de combat, d'equipe et de tirage
 // @namespace    kitsu-ai
-// @version      5.65.1
+// @version      5.66.0
 // @description  Conseiller en direct pour kitsu.games (lecture seule, ne clique rien, desactive en arene)
 // @match        https://kitsu.games/*
 // @match        https://*.kitsu.games/*
@@ -45,7 +45,7 @@
       //   Alt+K                      replie / deplie le dock (deplacable a la souris par sa barre)
 
       (() => {
-        if (window.KitsuAI && window.KitsuAI.__v === '5.65.1') return;
+        if (window.KitsuAI && window.KitsuAI.__v === '5.66.0') return;
         try { window.KitsuAI?.stop?.(); } catch {}
         const B = window.BattleCore;
         const COST = { basic: 10, skill: 25, ult: 20, rest: -45 };
@@ -551,10 +551,14 @@
         const farmXpTxt = r => { const m = r.montent || r.equipe.filter(id => (save().lv?.[id]?.l || 1) < 99); return m.length ? `+${r.xp} XP pour ${m.map(short).join(', ')}` : `aucune carte de l'equipe ne gagne d'XP (toutes au 99)`; };
         // Actions d'economie du moment, par ordre de rentabilite :
         // energie x25 de la boutique (1,2 gemme/energie), puis invocation x10 en gardant 15 gemmes pour une recharge.
+        // 5.66 : V2, la boutique refuse l'energie si energie + offre > 99 (« Ta reserve d'energie est trop pleine pour cette offre »).
+        // Quetes et niveaux donnent sans refus mais le surplus au-dela de 99 est perdu ; la recharge « + » remplit seulement jusqu'au max.
+        const EN_PLAFOND = 99, enDe = S => { try { return G.energy(S, Date.now()).v; } catch { return +S.energy?.v || 0; } };
+        const enOffreOk = S => { const o = (S.dshop?.offers || []).find(x => x.k === 'en'); return !o || enDe(S) + (+o.n || 0) <= EN_PLAFOND; };
         const econActions = (S, nTodo) => {
           const out = [], gems = S.ki || 0, pulls = lsGet('kitsu_ai_pulls', null), bb = pulls?.banners?.[0];
           const en = (S.dshop?.offers || []).find(o => o.k === 'en');
-          if (en && !S.dshop?.bought?.[en.slot] && gems >= en.price + 15 && nTodo >= 10) out.push({ id: 'shop-en', txt: `Achete l'energie x${en.n} (${en.price} gemmes) : ~${en.n * 3} gemmes d'etoiles a la cle` });
+          if (en && !S.dshop?.bought?.[en.slot] && gems >= en.price + 15 && nTodo >= 10 && enOffreOk(S)) out.push({ id: 'shop-en', txt: `Achete l'energie x${en.n} (${en.price} gemmes) : ~${en.n * 3} gemmes d'etoiles a la cle` });
           const reserve = out.length ? (en?.price || 0) + 15 : 15;
           // Les gemmes vont aux tirages seulement si la LR garantie de la banniere est atteignable avec ce qu'on a.
           const pv = bb ? String(bb.pity).split('/').map(Number) : null, needG = pv ? (pv[1] - pv[0]) * GEMS_PER_PITY : Infinity;
@@ -590,14 +594,16 @@
         // le guide le recalcule au lieu de conclure qu'il n'y a plus rien a faire.
         const starsKey = S => { const st = S.pve?.stars || {}; let n = 0, t = 0; for (const k in st) { n++; t += st[k] || 0; } return n + ':' + t; };
         // Progression d'une quete : enregistree, ou calculee par le jeu (quetes d'histoire : « termine l'arc… »).
+        // 5.66 : V2, 7 categories (onglets [data-qtab]) : PvP et Collection en plus. 6 quotidiennes par jour, +2 Ki si les 6 sont faites.
+        const QUEST_CATS = ['daily', 'weekly', 'pass', 'event', 'story', 'pvp', 'coll'];
         const questProg = (d, q, S) => { const p = q.prog?.[d.id]; if (p != null) return p; if (typeof d.val === 'function') { try { return +d.val(S) || 0; } catch {} } return 0; };
         // Recompenses a recuperer : connexion du jour, quetes terminees, paliers du pass.
         const claimActions = S => {
           const out = [], now = Date.now();
           try { if (G.streakState(S, now)?.canClaim) out.push({ id: 'streak', view: 'missions', sel: '[data-claim-streak]', txt: 'recupere la recompense de connexion du jour' }); } catch {}
-          let ready = 0;
-          for (const k of ['daily', 'weekly', 'pass', 'event', 'story']) { let defs = []; try { defs = G.questList(k, now) || []; } catch {} const q = S.quests?.[k] || {}; for (const d of defs) { if (q.ids && !q.ids.includes(d.id)) continue; if (questProg(d, q, S) >= d.goal && !q.claimed?.[d.id]) ready++; } }
-          if (ready) out.push({ id: 'quests', view: 'missions', sel: '[data-qclaim-all],[data-qclaim]', txt: `${ready} quete${ready > 1 ? 's' : ''} terminee${ready > 1 ? 's' : ''} : clique sur Tout recuperer` });
+          let ready = 0; const cats = [];
+          for (const k of QUEST_CATS) { let defs = []; try { defs = G.questList(k, now) || []; } catch {} const q = S.quests?.[k] || {}; for (const d of defs) { if (q.ids && !q.ids.includes(d.id)) continue; if (questProg(d, q, S) >= d.goal && !q.claimed?.[d.id]) { ready++; if (!cats.includes(k)) cats.push(k); } } }
+          if (ready) out.push({ id: 'quests', view: 'missions', cats, sel: '[data-qclaim-all],[data-qclaim]', txt: `${ready} quete${ready > 1 ? 's' : ''} terminee${ready > 1 ? 's' : ''} : clique sur Tout recuperer` });
           try {
             const done = [], seen = new Set();
             for (const id of Object.keys(S.owned || {})) { const sid = window.CHAR_BY_ID?.[id]?.s; if (sid == null || seen.has(sid)) continue; seen.add(sid); const list = G.albumList(sid, now) || []; if (list.length && !S.albums?.[sid] && list.every(c => S.owned?.[c.id])) done.push(sid); }
@@ -632,11 +638,14 @@
             if ((q.prog?.[d.id] || 0) >= d.goal || q.claimed?.[d.id]) continue;
             if (/fiches|collection/i.test(d.t)) out.push({ id: 'q' + d.id, view: 'collection', sel: '.card[data-id]', txt: `Quete « ${d.t} » (${q.prog?.[d.id] || 0}/${d.goal}) : ouvre des fiches de cartes` });
             else if (/d[ée]filer/i.test(d.t)) out.push({ id: 'q' + d.id, view: 'invocation', sel: null, txt: `Quete « ${d.t} » (${q.prog?.[d.id] || 0}/${d.goal}) : fais defiler la liste des cartes de la banniere` });
+            // 5.66 : quetes V2 faciles a placer dans ta journee (aucune depense conseillee pour une quete).
+            else if (/fusionne/i.test(d.t)) out.push({ id: 'q' + d.id, view: 'collection', sel: null, txt: `Quete « ${d.t} » (${q.prog?.[d.id] || 0}/${d.goal}) : fusionne des doublons d'une carte hors de tes trios (Collection)` });
           }
+
           return out;
         };
         // Selecteurs dont le guide depend : verifies dans le code du jeu a chaque nouvelle version.
-        const SELECTORS = ['data-result-next', 'data-result-close', 'data-unslot', 'data-pick', 'data-en-refill', 'data-ds-buy', 'data-qclaim-all', 'data-claim-streak', 'data-pass-claim', 'data-evp-diff', 'data-evp-go', 'data-evp-feat', 'data-salle-fight', 'data-ev-buy', 'data-ev-use', 'data-ev-size', 'data-sbc-open', 'data-sbc-auto', 'data-sbc-ok', 'data-ev-bells', 'data-goto', 'data-arc-mode', 'data-arc-nm', 'data-fight', 'data-world', 'data-back-worlds', 'data-open', 'data-act', 'data-unit', 'data-dl-skip', 'data-skip-dlg', 'data-close-prep', 'data-gtab', 'data-gw', 'data-pain', 'data-tw', 'data-claim-album', 'data-qpage', 'data-yes', 'data-ev-fight', 'data-sc-use', 'data-sc-size', 'data-sc-q', 'data-reopen', 'data-close-op', 'data-stab', 'navShop', 'play-card'];
+        const SELECTORS = ['data-result-next', 'data-result-close', 'data-unslot', 'data-pick', 'data-en-refill', 'data-ds-buy', 'data-qclaim-all', 'data-qclaim', 'data-qtab', 'data-qpage', 'data-claim-streak', 'data-pass-claim', 'data-evp-diff', 'data-evp-go', 'data-evp-feat', 'data-salle-fight', 'data-ev-buy', 'data-ev-use', 'data-ev-size', 'data-sbc-open', 'data-sbc-auto', 'data-sbc-ok', 'data-ev-bells', 'data-goto', 'data-arc-mode', 'data-arc-nm', 'data-fight', 'data-world', 'data-back-worlds', 'data-open', 'data-act', 'data-unit', 'data-dl-skip', 'data-skip-dlg', 'data-close-prep', 'data-gtab', 'data-gw', 'data-pain', 'data-tw', 'data-claim-album', 'data-qpage', 'data-yes', 'data-ev-fight', 'data-sc-use', 'data-sc-size', 'data-sc-q', 'data-reopen', 'data-close-op', 'data-stab', 'navShop', 'play-card'];
         // 5.62 : seulement les trios que la limite de puissance accepte.
         const trios = (ids, S = save()) => { const t = [], cap = powCap(S); for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) for (let k = j + 1; k < ids.length; k++) { const x = [ids[i], ids[j], ids[k]]; if (powOk(x, S, cap)) t.push(x); } return t; };
 
@@ -709,7 +718,7 @@
         };
         const evScrolls = S => { const sc = S.ev?.sc || {}; return { n: (sc.s || 0) + (sc.m || 0) + (sc.l || 0), xp: (sc.s || 0) * 500 + (sc.m || 0) * 2500 + (sc.l || 0) * 10000, sc }; };
         const KitsuAI = {
-          __v: '5.65.1',
+          __v: '5.66.0',
           W: (() => { const d = { norm: W_NORM, boss: W_BOSS, nm: W_NM, tower: W_TOWER }, w = lsGet(LS.w, null); if (!w) return d; for (const k of Object.keys(d)) if (w[k]?.length === NF) d[k] = w[k]; return d; })(),
           _train: null,
 
@@ -1065,6 +1074,8 @@
             if (S.stats?.kiSpent != null) data.kiSpent = +S.stats.kiSpent || 0;
             // 5.63 : Ki en reserve, perdus a la Transcendance (ki = min(ki, 0) + remboursement) : le guide dit combien depenser avant.
             if (S.ki != null) data.ki = +S.ki || 0;
+            // 5.66 : tickets LR (S.gold), gardes a la Transcendance.
+            if (S.gold != null) data.ticketsLR = +S.gold || 0;
             try { if (typeof G?.withAwOf === 'function') { const t = G.withAwOf(S, Object.keys(S.owned || {}).map(id => ({ id: +id }))), aw = t.find(x => x.aw)?.aw || 0, ev = t.filter(x => x.awakened).map(x => x.id); if (aw || ev.length) data.eveil = { aw, cartes: ev }; } } catch {}
             try { const cap = powCap(S); if (Number.isFinite(cap)) data.puissance = { plafond: cap }; } catch {}
             // Boss de guilde de la semaine (pour l'analyse locale), sans aucun jeton dans le fichier.
@@ -1317,7 +1328,7 @@
                     if (ki > 0) return mark(null, `Transcendance : depense d'abord tes ${ki} Ki, ils seront perdus (tu recuperes ${v2.rembourse(S1)} Ki)`, 'rbtki');
                     if (n5 < 5) return mark([...document.querySelectorAll('.rbt-search')].find(vis) || null, `Transcendance : choisis tes 5 cartes (${n5}/5), puis 1 UR ou SSR en bonus. Le guide du palier du launcher dit lesquelles`, 'rbtsel' + n5);
                     if (!rbt.disabled) return mark(rbt, 'Transcendance : verifie tes cartes, puis clique (le jeu demande deux confirmations)', 'rbtgo'); }
-                  if (location.hash.split('/')[0] === '#market') { const mk = v2.marche()[0]; if (mk) return mark(null, `Marche : cherche ${short(mk.id)}, a acheter jusqu'a ${mk.prix} Ki (+${mk.gain} pts)`, 'mkt' + mk.id); }
+                  if (location.hash.split('/')[0] === '#market') { const mk = v2.marche()[0]; if (mk) return mark(null, mk.mode === 'doublons' ? `Marche : ${mk.copies} copie(s) de ${short(mk.id)} pour ${mk.prix} Ki au total : ${mk.vise} etoiles (+${mk.gain} pts)` : `Marche : cherche ${short(mk.id)}, a acheter jusqu'a ${mk.prix} Ki (+${mk.gain} pts)`, 'mkt' + mk.id); }
                 }
                 // 5.19.1 : avec le script prive, l'ecran de choix de la compo de la Tour suit son trio (html[data-kar-tour]),
                 // meme si d'autres combats restent au plan. Le reste des conseils ne change pas.
@@ -1458,6 +1469,8 @@
                     const back = [...document.querySelectorAll('[data-qpage="home"]')].find(vis);
                     if (back) return mark(back, `${cl.txt} : reviens au menu des quetes`, 'qph' + cl.id);
                   }
+                  // 5.66 : quetes pretes dans un autre onglet (Hebdomadaires, PvP, Collection...) : encadre l'onglet.
+                  if (cl.cats?.length) { const tab = cl.cats.map(k => [...document.querySelectorAll(`[data-qtab="${k}"]`)].find(e => vis(e) && !/\b(on|active|sel)\b/.test(e.className))).find(Boolean); if (tab) return mark(tab, `${cl.txt} : ouvre l'onglet « ${(tab.innerText || '').trim().split('\n')[0]} »`, 'qt' + cl.id); }
                   // Sur la bonne page mais bouton pas (encore) visible : on attend 8 s (chargement, onglet), puis on passe a la suite.
                   if (!window.__kitsuClWait || window.__kitsuClWait.id !== cl.id) window.__kitsuClWait = { id: cl.id, t: Date.now() };
                   if (Date.now() - window.__kitsuClWait.t < 8000) return mark(null, cl.txt + ' (chargement...)', 'clw' + cl.id);
@@ -1741,7 +1754,7 @@
             const S = save(), now = Date.now(), items = [];
             const add = (prio, txt) => items.push({ prio, txt });
             // Quetes
-            for (const k of ['daily', 'weekly', 'pass', 'event', 'story']) {
+            for (const k of QUEST_CATS) {
               let defs = []; try { defs = G.questList(k, now) || []; } catch {}
               const q = S.quests?.[k] || {};
               for (const d of defs) {
@@ -1750,6 +1763,10 @@
                 if (p >= d.goal && !q.claimed?.[d.id]) add(1, `Recupere la quete « ${d.t} »`);
               }
             }
+            // 5.66 : quotidiennes V2 (6 par jour, 1 Ki chacune) : ce qu'il reste et le bonus des 6 (+2 Ki, +100 XP de pass).
+            try { const dq = S.quests?.daily || {}, dd = (G.questList('daily', now) || []).filter(d => !dq.ids || dq.ids.includes(d.id)), faites = dd.filter(d => questProg(d, dq, S) >= d.goal || dq.claimed?.[d.id]);
+              for (const d of dd) if (!faites.includes(d) && !/pvp|ar[eè]ne/i.test(d.t)) add(5, `Quete du jour : ${d.t} (${questProg(d, dq, S)}/${d.goal})`);
+              if (dd.length && faites.length < dd.length) add(5, `Quetes du jour : ${faites.length}/${dd.length}, bonus de +2 Ki et +100 XP de pass quand tout est fait`); } catch {}
             const wk = S.quests?.weekly || {};
             let wdefs = []; try { wdefs = G.questList('weekly', now) || []; } catch {}
             for (const d of wdefs) if (wk.ids?.includes(d.id) && !wk.claimed?.[d.id] && (wk.prog?.[d.id] || 0) < d.goal) add(6, `Hebdo : ${d.t} (${wk.prog?.[d.id] || 0}/${d.goal})`);
@@ -1862,7 +1879,7 @@
             } catch {}
             // Boutique du jour et plan d'entrainement (resultats en cache, recalcules en fond s'ils sont perimes)
             const shop = lsGet('kitsu_ai_shop', null);
-            if (shop && shop.day === S.dshop?.day) for (const o of shop.offres) if (o.verdict === 'acheter' && !S.dshop?.bought?.[o.slot] && gems >= o.prix) add(o.slot === 'en' ? 3 : 4, `Boutique : achete ${o.quoi} pour ${o.prix} gemmes (${o.pourquoi})`);
+            if (shop && shop.day === S.dshop?.day) for (const o of shop.offres) if (o.verdict === 'acheter' && !S.dshop?.bought?.[o.slot] && gems >= o.prix) { if (o.slot === 'en' && !enOffreOk(S)) { add(6, `Boutique : ${o.quoi} refusee tant que tu as plus de ${EN_PLAFOND - (+(S.dshop?.offers || []).find(x => x.k === 'en')?.n || 25)} energie (plafond ${EN_PLAFOND}) : depense-en d'abord`); continue; } add(o.slot === 'en' ? 3 : 4, `Boutique : achete ${o.quoi} pour ${o.prix} gemmes (${o.pourquoi})`); }
             if (!shop || shop.day !== S.dshop?.day) setTimeout(() => this.shops().catch(() => {}), 4000);
             const tr = lsGet('kitsu_ai_training', null);
             if (tr?.objectif) { const o = tr.objectif; add(4, `Equipe cible : ${o.equipe.map(short).join(', ')} (a niveau ${o.niveau} : ${o.victoires}/${o.sur} combats Extreme, contre ${o.actuelle} pour ton equipe actuelle).${o.retard.length ? ` Monte ${o.retard.map(c => `${c.nom} (niv ${S.lv?.[c.id]?.l || c.niveau} -> ${o.niveau})`).join(', ')} : mets-le dans la Salle de l'Esprit et du Temps.` : ''}`); }
@@ -1889,7 +1906,10 @@
                 if (v2.memOuvert(S, now)) { const f = v2.memFin(S) - now, m = v2.memConseil(S, now); add(2, `Souvenirs : ${Math.floor(f / 86400000)} j ${Math.floor(f % 86400000 / 3600000)} h restants.${m ? ` Banniere conseillee : ${m.serie} (pity ${m.pity}/${m.max}, une LR de la banniere au bout)` : ''} La MR sort a 0,01 % : ne la vise pas`); }
                 const ev = v2.eveils(S, now); if (ev.length) add(ev[0].utile ? 3 : 6, `Eveil possible : ${short(ev[0].id)} (${ev[0].cost} essences sur ${ev[0].balance})${ev.length > 1 ? `, et ${ev.length - 1} autre${ev.length > 2 ? 's' : ''}` : ''}. Collection, onglet Eveil`);
                 const es = v2.essences(S); if (n > 0 && es) add(9, `Essences : ${es.balance} en reserve, ${es.earned}/130 cette semaine (guilde et autres ; Tour, Cauchemar et raid sans plafond)`);
-                const mk = v2.marche()[0]; if (mk) add(5, `Marche : ${short(mk.id)} a ${mk.prix} Ki (+${mk.gain} pts dans ton meilleur trio), moins cher que le pity d'une banniere`);
+                // 5.66 : tickets LR (S.gold) : une LR au hasard parmi celles du jeu, chances egales, sans pity ni date de fin, gardes a la Transcendance.
+                // La LR tiree avant une Transcendance n'est gardee que si tu la choisis : les tickets attendent donc juste apres.
+                const tk = +S.gold || 0; if (tk > 0) add(lv >= 90 ? 4 : 8, `Tickets LR : ${tk}. ${lv >= 90 ? 'Garde-les jusqu\'a juste apres ta Transcendance (ils sont gardes, la LR tiree avant serait perdue sauf si tu la choisis)' : 'Une LR au hasard chacun (sans pity, sans date de fin) ; gardes a la Transcendance'}. Invocation, onglet LR`);
+                const mk = v2.marche()[0]; if (mk) add(5, mk.mode === 'doublons' ? `Marche : ${mk.copies} doublon(s) de ${short(mk.id)} pour ${mk.prix} Ki : ${mk.vise} etoiles${mk.vise >= 7 ? ', Eveil possible au niveau 99' : ''} (+${mk.gain} pts)` : `Marche : ${short(mk.id)} a ${mk.prix} Ki (+${mk.gain} pts dans ton meilleur trio)`);
               }
             } catch {}
             items.sort((a, b) => a.prio - b.prio);

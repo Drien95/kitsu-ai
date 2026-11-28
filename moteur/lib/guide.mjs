@@ -72,7 +72,7 @@ export function guidePalier({ G, S, n, R, jeu = null, prive = null }) {
   const meilleure = sources[0], parJour = 144; // +1 energie toutes les 10 min
   const jours = xp => xp == null || !meilleure ? null : +(xp / (meilleure.parEnergie * parJour)).toFixed(1);
   const rush = { niveau: lvC, restant, joursRestant: jours(restant), apresTranscendance: Array.from({ length: 99 }, (_, i) => besoin(i + 1, reel + 1)).reduce((a, b) => a + b, 0), sources, energieParJour: parJour,
-    boutique: { energie: 25, ki: 30, xp: meilleure ? Math.round(25 * meilleure.parEnergie) : null }, quetes: 'quêtes du jour : 25 XP chacune, +60 quand toutes sont faites' };
+    boutique: { energie: 25, ki: 30, xp: meilleure ? Math.round(25 * meilleure.parEnergie) : null, refuseAuDela: 74, plafond: 99 }, quetes: 'quêtes du jour : 6 par jour, 25 XP de compte et 1 Ki chacune, +60 XP et +2 Ki quand les 6 sont faites ; série de connexion de 7 jours : 61 Ki' };
   rush.joursApres = jours(rush.apresTranscendance);
   // 5.65 : quoi booster. Eveil de carte (apres une Transcendance, 7 etoiles et niveau 99), cout en essences (130 par semaine au plus).
   const COUT = { MR: 300, 'LR-X': 100, LR: 100, 'UR-X': 60, UR: 60, 'SSR-X': 40, SSR: 40 };
@@ -82,10 +82,21 @@ export function guidePalier({ G, S, n, R, jeu = null, prive = null }) {
   for (const x of campagne?.plan || []) ajoute(x.ids, 'Campagne'); if (tour?.meilleur?.ids) ajoute(tour.meilleur.ids, 'Tour'); for (const x of plan?.cartes || []) ajoute(x.ids, 'plan d’XP');
   const boost = [...vus.values()].map(v => { const c = CH[v.id], cl = classe(c), st = +S?.stars?.[v.id] || 0, lv = +S?.lv?.[v.id]?.l || 1, ev = evs.has(v.id);
     const manque = [...(st < 7 ? [`${7 - st} étoile${7 - st > 1 ? 's' : ''} (doublons)`] : []), ...(lv < 99 ? [`niveau ${lv} sur 99`] : [])];
-    return { id: v.id, carte: c?.n || String(v.id), classe: cl, etoiles: st, niveau: lv, eveillee: ev, essences: COUT[cl] ?? null, pret: !ev && !manque.length, manque, dans: [...v.raisons], poids: v.n }; })
+    return { id: v.id, carte: c?.n || String(v.id), classe: cl, etoiles: st, niveau: lv, eveillee: ev, essences: COUT[cl] ?? null, pret: !ev && !manque.length, manque, dans: [...v.raisons], poids: v.n, doublons: doublonsMarche(S, v.id, st) }; })
     .filter(x => !x.eveillee).sort((a, b) => (b.pret - a.pret) || (b.poids - a.poids) || (a.manque.length - b.manque.length)).slice(0, 12);
-  const boostInfo = { cartes: boost, essencesParSemaine: 130, debloque: n > 0, regle: 'Éveil : 7 étoiles et niveau 99, après une Transcendance. Une carte normale passe en X (ATK et DEF x1,2, étoiles remises à 0, une LR devient LR-X avec un 2e passif) ; édition, raid ou MR : +10 % et niveau 100.' };
+  const budget = { ki, rendus: refund, total: ki == null && refund == null ? null : (ki || 0) + (refund || 0), pity: 2500 };
+  const boostInfo = { cartes: boost, budget, essencesParSemaine: 130, debloque: n > 0, regle: 'Éveil : 7 étoiles et niveau 99, après une Transcendance. Une carte normale passe en X (ATK et DEF x1,2, étoiles remises à 0, une LR devient LR-X avec un 2e passif) ; édition, raid ou MR : +10 % et niveau 100.' };
   const manque = [...(campagne ? [] : ['campagne']), ...(tour ? [] : ['tour']), ...(souvenirs || n === 0 ? [] : ['souvenirs'])];
   return { palier: n, reel, plafond: L.plafond, paliers: PALIERS, compositions: compositions(G, L), trios: { autorises: cpt.ok, total: cpt.total, cartes: ids.length },
     campagne, tour, plan, souvenirs, suivant, rush, boost: boostInfo, transcendance: { niveauCompte: S?.acct?.lv ?? null, gemmesRendues: refund, eveil: S?.eveil || null, regles }, manque };
+}
+
+// 5.66 : doublons au marche pour monter une carte a 7 etoiles (chaque copie fusionnee : +1 etoile, plafond 7).
+// Lots a prix fixe ou encheres de la meme carte, les moins chers d'abord. Le Ki rendu par la Transcendance sert de budget.
+export function doublonsMarche(S, id, etoiles, ETOILES_PAR_COPIE = 1) {
+  const besoin = Math.max(0, Math.ceil((7 - (+etoiles || 0)) / ETOILES_PAR_COPIE));
+  const lots = (S?.market?.lots || []).filter(l => +l.card === +id && l.mode !== 'exchange' && Number.isFinite(+l.price) && +l.price > 0)
+    .map(l => ({ prix: +l.price, mode: l.mode || 'fixed', etoiles: +l.st || 0, fin: l.ends || null })).sort((a, b) => a.prix - b.prix);
+  const pris = lots.slice(0, besoin), cout = pris.reduce((a, l) => a + l.prix, 0);
+  return { besoin, enVente: lots.length, achetables: pris.length, cout: pris.length ? cout : null, complet: besoin > 0 && pris.length >= besoin, lots: pris };
 }

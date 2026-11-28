@@ -111,9 +111,10 @@ if (PARTS.includes('marche') && SAVE.market) {
   if (LIM.actif) top8.push(...own.filter(id => CH[id].r !== 'M' && !top8.includes(id)).sort((a, b) => (CH[b].atk + CH[b].def) - (CH[a].atk + CH[a].def)).slice(0, 4));
   const pairs = []; for (let a = 0; a < top8.length; a++) for (let b = a + 1; b < top8.length; b++) pairs.push([top8[a], top8[b]]);
   const memo = new Map();
-  const valeur = async (id, lv) => {
-    const k = id + ':' + lv; if (memo.has(k)) return memo.get(k);
-    const cand = pairs.filter(p => !p.includes(id)).map(p => [id, ...p]).filter(okT), o = { lv: { [id]: lv }, stars: { [id]: 0 } };
+  // 5.66 : une carte achetee garde son niveau et ses etoiles (regle V2) : le lot est joue avec les siennes.
+  const valeur = async (id, lv, st = 0) => {
+    const k = id + ':' + lv + ':' + st; if (memo.has(k)) return memo.get(k);
+    const cand = pairs.filter(p => !p.includes(id)).map(p => [id, ...p]).filter(okT), o = { lv: { [id]: lv }, stars: { [id]: Math.min(7, +st || 0) } };
     if (!cand.length) { const v = { ids: null, gain: null, s2: null, horsLimite: true }; memo.set(k, v); return v; }
     const q = await evalTeams(cand.map(t => mk(t, o)), QUICK, [1]), i = q.map((r, j) => [r.v, j]).sort((x, y) => y[0] - x[0])[0][1];
     const r = (await evalTeams([mk(cand[i], o)]))[0], v = { ids: cand[i], gain: +(100 * (r.v - base.v)).toFixed(1), s2: pct(r.s2) }; memo.set(k, v); return v;
@@ -127,8 +128,10 @@ if (PARTS.includes('marche') && SAVE.market) {
     const p = l.mode !== 'exchange' && Number.isFinite(l.price) ? l.price : null, b = lotDe.get(l.card);
     if (p != null && (!b || b.prix == null || p < b.prix)) lotDe.set(l.card, { prix: p, mode: l.mode, niveau: lv, etoiles: l.st || 0, fin: l.ends || null });
     else if (!b) lotDe.set(l.card, { prix: null, mode: l.mode || 'exchange', niveau: lv, etoiles: l.st || 0, fin: l.ends || null }); }
-  const cand = [...vus.keys()].sort((a, b) => (CH[b].atk + CH[b].def) - (CH[a].atk + CH[a].def)).slice(0, 25);
-  const lots = []; for (const id of cand) { const L = lotDe.get(id), lv = L?.prix != null ? L.niveau : vus.get(id), v = await valeur(id, lv);
+  // 5.66 : toutes les cartes en vente sont essayees (exclusives, edition, raid, MR comprises), pas seulement les 25 plus fortes.
+  const forceDe = id => (CH[id].atk + CH[id].def) * (lotDe.get(id)?.prix != null ? 2 : 1);
+  const cand = [...vus.keys()].sort((a, b) => forceDe(b) - forceDe(a)).slice(0, 60);
+  const lots = []; for (const id of cand) { const L = lotDe.get(id), lv = L?.prix != null ? L.niveau : vus.get(id), v = await valeur(id, lv, L?.prix != null ? L.etoiles : 0);
     lots.push({ carte: nom(id), id, rarete: R[CH[id].r], niveau: lv, prix: L?.prix ?? null, mode: L?.mode || null, etoiles: L?.etoiles || 0, fin: L?.fin || null,
       parMilleKi: L?.prix && v.gain != null ? +(1000 * v.gain / L.prix).toFixed(2) : null, ...v }); }
   lots.sort((a, b) => b.gain - a.gain);
@@ -139,7 +142,23 @@ if (PARTS.includes('marche') && SAVE.market) {
     if (!CH[f.card]) continue; const v = await valeur(f.card, f.lv || 1), garde = utiles.has(lot.card);
     offres.push({ donnes: nom(lot.card), donnesId: lot.card, recois: nom(f.card), recoisId: f.card, niveau: f.lv || 1, gain: v.gain, ids: v.ids, verdict: garde ? 'refuser : ta carte est dans une de tes meilleures equipes' : v.gain > 0.5 ? 'accepter' : 'sans interet pour tes equipes' });
   }
-  out.marche = { reference: { ids: baseTeam || null, equipe: baseTeam ? noms(baseTeam) : null, s2: pct(base.s2) }, lots: lots.map(l => ({ ...l, proposer: aDonner(CH[l.id].r) })), offres, total: (M.lots || []).length, pity: { ki: 2500, note: 'LR de la banniere garantie par le pity (50 tirages x10 a 50 Ki)' } };
+  // 5.66 : doublons pour monter a 7 etoiles une carte de tes meilleurs trios. Regle V2 lue dans le moteur : une copie recue
+  // compte comme +1 copie, puis la fusion donne +1 etoile par copie (jamais les etoiles de la copie), plafond 7.
+  // Gain mesure : le trio rejoue avec les etoiles atteintes. A 7 etoiles et niveau 99, la carte peut aussi etre eveillee (LR-X, X).
+  const doublons = [];
+  for (const id of [...utiles].filter(id => (stOf(id) || 0) < 7)) {
+    const ventes = (M.lots || []).filter(l => +l.card === id && l.mode !== 'exchange' && Number.isFinite(+l.price) && +l.price > 0).sort((a, b) => a.price - b.price);
+    if (!ventes.length) continue; const st = stOf(id) || 0, pris = ventes.slice(0, 7 - st), cout = pris.reduce((a, l) => a + +l.price, 0), vise = st + pris.length;
+    const t = TEAMS.find(x => x.includes(id)), r = (await evalTeams([mk(t, { stars: { [id]: vise } })]))[0], r0 = (await evalTeams([mk(t)]))[0];
+    doublons.push({ carte: nom(id), id, rarete: R[CH[id].r], etoiles: st, vise, copies: pris.length, enVente: ventes.length, cout, sept: vise >= 7, ids: t, gain: +(100 * (r.v - r0.v)).toFixed(1),
+      lots: pris.map(l => ({ prix: +l.price, mode: l.mode, fin: l.ends || null })) });
+  }
+  doublons.sort((a, b) => (b.sept - a.sept) || (b.gain - a.gain) || (a.cout - b.cout));
+  const kiRendus = Number.isFinite(+SAVE.kiSpent) ? Math.max(0, Math.floor(0.25 * (+SAVE.kiSpent - (+SAVE.rb?.spent || 0)))) : null;
+  const budget = { ki: Number.isFinite(+SAVE.ki) ? +SAVE.ki : null, rendusTranscendance: kiRendus };
+  for (const l of lots) l.budgetOk = l.prix == null || budget.ki == null ? null : l.prix <= budget.ki;
+  for (const d of doublons) d.budgetOk = budget.ki == null ? null : d.cout <= budget.ki;
+  out.marche = { doublons, budget, reference: { ids: baseTeam || null, equipe: baseTeam ? noms(baseTeam) : null, s2: pct(base.s2) }, lots: lots.map(l => ({ ...l, proposer: aDonner(CH[l.id].r) })), offres, total: (M.lots || []).length, pity: { ki: 2500, note: 'LR de la banniere garantie par le pity (50 tirages x10 a 50 Ki)' } };
   log(`marche : ${(M.lots || []).length} lots, ${lots.length} cartes evaluees, meilleure ${lots[0]?.carte} (${lots[0]?.gain > 0 ? "+" : ""}${lots[0]?.gain}), ${offres.length} offre(s) recue(s)`);
 }
 // ---------- 4. Duos ----------

@@ -55,6 +55,12 @@ t('Eveil : rien sans Eveil (cles de journal inchangees)', JSON.stringify(E0.cham
     const r = guidePalier({ G, S: S2, n: 1, R: f => fic2[f] || null });
     t('guide : rush 100 (XP du dernier niveau, Tour meilleure par energie, total apres Transcendance)', r.rush.restant === 2000 && r.rush.sources[0].source.startsWith('Montée de Tour') && r.rush.sources[0].parEnergie === 126 && r.rush.apresTranscendance === 261381, JSON.stringify(r.rush.sources[0]));
     t('guide : boost (carte 7 etoiles niveau 99 prete, essences de la classe)', r.boost.cartes[0]?.id === P[0] && r.boost.cartes[0].pret && Number.isFinite(r.boost.cartes[0].essences) && r.boost.debloque); }
+  // 5.66 : doublons au marche pour 7 etoiles (moins chers d'abord, echanges ignores).
+  { const { doublonsMarche } = await import('./lib/guide.mjs');
+    const S3 = { market: { lots: [{ card: 5, mode: 'fixed', price: 900 }, { card: 5, mode: 'auction', price: 400 }, { card: 5, mode: 'exchange' }, { card: 6, mode: 'fixed', price: 10 }, { card: 5, mode: 'fixed', price: 700 }] } };
+    const d = doublonsMarche(S3, 5, 5);
+    t('marche : doublons pour 7 etoiles (2 copies les moins cheres, 1 100 Ki)', d.besoin === 2 && d.achetables === 2 && d.cout === 1100 && d.complet && d.enVente === 3, JSON.stringify(d));
+    t('marche : carte deja a 7 etoiles, rien a acheter', doublonsMarche(S3, 5, 7).besoin === 0 && doublonsMarche(S3, 5, 7).cout === null); }
 }
 // 5.63 : base commune, cartes eveillees (6e champ de la carte d'un lot).
 { const { verifierLot, cleCarteDe, eveilDeCarte, avecEveil } = await import('./lib/partage-format.mjs');

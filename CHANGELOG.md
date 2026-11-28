@@ -4,6 +4,15 @@ Les versions les plus récentes en premier. Les versions 1.x à 3.x sont résum�
 
 ---
 
+## 5.66.0
+
+- Marché : doublons pour monter à 7 étoiles une carte de tes meilleurs trios (copies les moins chères, coût total, gain mesuré du trio, « Éveil possible »). Règle du moteur V2 : chaque copie fusionnée donne +1 étoile, jamais les étoiles de la copie.
+- Marché : jusqu'à 60 cartes en vente essayées (exclusives, édition, raid, MR comprises), plus de plafond au prix du pity ; une carte achetée garde ses étoiles et se joue avec ; budget en Ki (réserve et Ki rendus à la Transcendance).
+- Quoi booster : colonne « Doublons au marché » et Ki disponibles.
+- Quêtes V2 : catégories PvP et Collection lues, onglet encadré quand une quête prête est dans un autre onglet, quêtes du jour restantes et bonus des 6 (+2 Ki, +100 XP de pass) dans la roadmap, quête « Fusionne » guidée.
+- Énergie : l'achat de la boutique du jour n'est plus conseillé au-dessus de 74 énergie (le jeu refuse au-delà de 99) ; rush niveau 100 mis à jour.
+- Tickets LR : exportés et conseillés (une LR au hasard, sans pity ni date de fin, gardés à la Transcendance : à utiliser juste après).
+
 ## 5.65.1
 
 - **Launcher bloqué sur « Vérification du moteur du jeu… »** après une mise à jour du jeu : la vérification s'arrête au bout de 3 minutes et garde le moteur déjà présent ; l'écran montre ce qu'elle fait (fichier en cours, nouvel essai).
