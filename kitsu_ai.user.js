@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KitsuAI - conseiller de combat, d'equipe et de tirage
 // @namespace    kitsu-ai
-// @version      5.68.4
+// @version      5.69.0
 // @description  Conseiller en direct pour kitsu.games (lecture seule, ne clique rien, desactive en arene)
 // @match        https://kitsu.games/*
 // @match        https://*.kitsu.games/*
@@ -45,7 +45,7 @@
       //   Alt+K                      replie / deplie le dock (deplacable a la souris par sa barre)
 
       (() => {
-        if (window.KitsuAI && window.KitsuAI.__v === '5.68.4') return;
+        if (window.KitsuAI && window.KitsuAI.__v === '5.69.0') return;
         try { window.KitsuAI?.stop?.(); } catch {}
         const B = window.BattleCore;
         const COST = { basic: 10, skill: 25, ult: 20, rest: -45 };
@@ -342,7 +342,7 @@
             const bans = (G.BANNERS || []).filter(b => b.until && b.until > now && (b.opens || b.from || 0) <= now).map(b => ({ serie: b.series, fin: b.until, pity: `${S.pity?.[b.series] || 0}/${(() => { try { return G.pityMax ? G.pityMax(b) : 50; } catch { return 50; } })()}` }));
             await localAsk('/jeu', { energie: en, guilde: gd ? { boss: gd.boss?.left || 0, raid: gd.pain?.left || 0 } : null, evenements: evs, bannieres: bans }, 3000);
             // Plan d'XP du PC (5.21) : tous les modes (Campagne, Tour, Raid, Arene en prive). Relu toutes les 10 min.
-            if (Date.now() - (lsGet('kitsu_ai_planxp', null)?.t || 0) > 10 * 60000) { const p = await localAsk('/plan', null, 4000); if (p && !p.err) lsSet('kitsu_ai_planxp', { t: Date.now(), cible: p.cible || null, suite: Array.isArray(p.suite) ? p.suite : [], marche: Array.isArray(p.marche) ? p.marche : [] }); }
+            if (Date.now() - (lsGet('kitsu_ai_planxp', null)?.t || 0) > 10 * 60000) { const p = await localAsk('/plan', null, 4000); if (p && !p.err) lsSet('kitsu_ai_planxp', { t: Date.now(), cible: p.cible || null, suite: Array.isArray(p.suite) ? p.suite : [], marche: Array.isArray(p.marche) ? p.marche : [], garder: p.garder && Array.isArray(p.garder.ids) ? p.garder : null }); }
           } catch (e) { health.err('synchro PC : ' + e.message); }
         };
         setTimeout(() => { localPing().then(localSync); setInterval(() => localPing().then(localSync), 60000); }, 5000);
@@ -736,7 +736,7 @@
         };
         const evScrolls = S => { const sc = S.ev?.sc || {}; return { n: (sc.s || 0) + (sc.m || 0) + (sc.l || 0), xp: (sc.s || 0) * 500 + (sc.m || 0) * 2500 + (sc.l || 0) * 10000, sc }; };
         const KitsuAI = {
-          __v: '5.68.4',
+          __v: '5.69.0',
           W: (() => { const d = { norm: W_NORM, boss: W_BOSS, nm: W_NM, tower: W_TOWER }, w = lsGet(LS.w, null); if (!w) return d; for (const k of Object.keys(d)) if (w[k]?.length === NF) d[k] = w[k]; return d; })(),
           _train: null,
 
@@ -1097,6 +1097,8 @@
             if (S.albums && Object.keys(S.albums).length) data.albumsV1 = Object.keys(S.albums).filter(k => S.albums[k]);
             // 5.66 : tickets LR (S.gold), gardes a la Transcendance.
             if (S.gold != null) data.ticketsLR = +S.gold || 0;
+            // 5.69 : cartes deja devenues LR-X (gardees d'office a la Transcendance).
+            if (Array.isArray(S.lrx) && S.lrx.length) data.lrx = S.lrx.filter(x => typeof x === 'number');
             try { if (typeof G?.withAwOf === 'function') { const t = G.withAwOf(S, Object.keys(S.owned || {}).map(id => ({ id: +id }))), aw = t.find(x => x.aw)?.aw || 0, ev = t.filter(x => x.awakened).map(x => x.id); if (aw || ev.length) data.eveil = { aw, cartes: ev }; } } catch {}
             try { const cap = powCap(S); if (Number.isFinite(cap)) data.puissance = { plafond: cap }; } catch {}
             // Boss de guilde de la semaine (pour l'analyse locale), sans aucun jeton dans le fichier.
@@ -1349,6 +1351,13 @@
                   const rbt = [...document.querySelectorAll('.rbt-go[data-rbt-go]')].find(vis);
                   if (rbt) { const ki = +S1.ki || 0, n5 = document.querySelectorAll('[data-rbt-card].sel').length;
                     if (ki > 0) return mark(null, `Transcendance : depense d'abord tes ${ki} Ki, ils seront perdus (tu recuperes ${v2.rembourse(S1)} Ki)`, 'rbtki');
+                    // 5.69 : cartes a garder conseillees par le launcher (/plan garder) : blanc = a choisir maintenant, vert = ensuite, rouge = a retirer.
+                    const gd = (p => p && Date.now() - p.t < 86400000 ? p.garder : null)(lsGet('kitsu_ai_planxp', null));
+                    if (gd?.ids?.length) { const ids = gd.ids.map(Number), el = id => document.querySelector(`#rbtPick [data-rbt-card="${id}"]:not(.auto)`) || document.querySelector(`[data-rbt-card="${id}"]:not(.auto)`);
+                      const manq = ids.filter(id => !el(id)?.classList.contains('sel')), trop = [...document.querySelectorAll('[data-rbt-card].sel')].filter(e => vis(e) && !ids.includes(+e.getAttribute('data-rbt-card')));
+                      const base = `<br><span style="font-size:11px;opacity:.8">Garde ces ${ids.length} : ${gd.gardes} combats surs a 3 etoiles sur ${gd.combats} possibles au palier ${gd.palier}. Blanc : maintenant, vert : ensuite, rouge : a retirer</span>`, srch = [...document.querySelectorAll('.rbt-search')].find(vis) || null;
+                      if (trop.length) { const id = +trop[0].getAttribute('data-rbt-card'); return mark(trop[0], `Transcendance : retire ${short(id)}, hors des cartes conseillees${base}`, 'rbtrm' + id, [{ els: trop.slice(1), cls: 'kitsu-rm' }, { els: manq.map(el).filter(Boolean), cls: 'kitsu-add' }]); }
+                      if (manq.length) { const e = el(manq[0]); return mark(e && vis(e) ? e : srch, `Transcendance : choisis ${short(manq[0])} (${ids.length - manq.length + 1}/${ids.length})${e && vis(e) ? '' : ', cherche-la'}${base}`, 'rbtgd' + manq[0], [{ els: manq.slice(1).map(el).filter(x => x && vis(x)), cls: 'kitsu-add' }]); } }
                     if (n5 < 5) return mark([...document.querySelectorAll('.rbt-search')].find(vis) || null, `Transcendance : choisis tes 5 cartes (${n5}/5), puis 1 UR ou SSR en bonus. Le guide du palier du launcher dit lesquelles`, 'rbtsel' + n5);
                     if (!rbt.disabled) return mark(rbt, 'Transcendance : verifie tes cartes, puis clique (le jeu demande deux confirmations)', 'rbtgo'); }
                   if (location.hash.split('/')[0] === '#market') { const mk = v2.marche()[0]; if (mk) return mark(null, mk.mode === 'doublons' ? `Marche : ${mk.copies} copie(s) de ${short(mk.id)} pour ${mk.prix} Ki au total : ${mk.vise} etoiles (+${mk.gain} pts)` : `Marche : cherche ${short(mk.id)}, a acheter jusqu'a ${mk.prix} Ki (+${mk.gain} pts)`, 'mkt' + mk.id); }

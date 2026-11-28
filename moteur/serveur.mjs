@@ -24,8 +24,9 @@ import * as MODELE from './lib/modele.mjs';
 import * as PARTAGE from './lib/partage.mjs';
 import { VERSION_SERVEUR } from './lib/partage-format.mjs';
 import { construireWC, cleIA } from './lib/ia-commune.mjs';
-import { limitePuissance, eveilDe, PALIERS, RARETES_V2, classeRarete, raretesChoisies } from './lib/puissance.mjs';
+import { limitePuissance, eveilDe, PALIERS, RARETES_V2, classeRarete, raretesChoisies, fichierDuPalier } from './lib/puissance.mjs';
 import { guidePalier } from './lib/guide.mjs';
+import { cartesAGarder, estOffice, peutLRX } from './lib/garder.mjs';
 import { albums as albumsDe } from './lib/albums.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = +(process.env.KITSU_PORT || 47123), TOKEN = randomBytes(16).toString('hex');
@@ -270,6 +271,21 @@ function puissanceTable(G, sv, ids) {
 }
 // 5.65 : lots du marche a acheter (calcul conseils.mjs, partie marche) pour le guide du script : gain dans ton meilleur trio,
 // prix au plus le pity d'une banniere (LR garantie pour 2 500 Ki).
+// 5.69 : cartes a garder a la Transcendance. Le calcul du palier suivant d'abord (plafond de puissance d'apres), sinon celui de ton palier.
+let GARDER = { cle: null, r: null };
+function garderCalcule() {
+  const G = ENG?.G, S = readJc(D('data', 'sauvegarde.json')); if (!G) return { err: 'moteur du jeu absent' }; if (!S?.owned) return { err: 'aucune sauvegarde' };
+  const reel = Number.isInteger(S?.rb?.n) && S.rb.n > 0 ? S.rb.n : 0, R = f => readJc(D('resultats', f));
+  const lire = n => { const c3 = R(fichierDuPalier('cauchemar3', n, reel)); return c3?.etages && (c3.puissance?.transcendances ?? reel) === n ? c3 : null; };
+  let palier = reel + 1, c3 = lire(palier); if (!c3) { palier = reel; c3 = lire(reel); }
+  if (!c3) return { err: 'calcul Campagne absent', palierSuivant: reel + 1 };
+  const tw = (x => x && (x.puissance?.transcendances ?? reel) === palier ? x : null)(R(fichierDuPalier('tour', palier, reel)));
+  const cle = [c3.date, tw?.date, Object.keys(S.owned).length, S.t || '', palier].join('|'); if (GARDER.cle === cle) return GARDER.r;
+  const CH = G.CHAR_BY_ID || {}, owned = Object.keys(S.owned).map(Number).filter(id => CH[id]);
+  const r = cartesAGarder({ c3, tw, owned, office: id => estOffice(G, S, CH[id]), classeDe: id => classeRarete(CH[id]) || CH[id]?.r, nom: id => CH[id]?.n || String(id), lrx: id => peutLRX(CH[id]), places: G.REBIRTH?.KEEP || 5 });
+  const res = r.err ? r : { ...r, palier, palierReel: reel, suivant: palier === reel + 1, campagneDate: c3.date, tourDate: tw?.date || null };
+  GARDER = { cle, r: res }; return res;
+}
 function marcheConseil() {
   try { const M = readJ(D('resultats', 'conseils-ia.json'))?.marche; if (!M?.lots) return [];
     // 5.66 : plus de plafond au pity (les exclusives et MR coutent plus) ; le Ki que tu as limite seul. Doublons 7 etoiles en tete.
@@ -435,7 +451,7 @@ http.createServer(async (req, res) => {
     }
     // Carte qui recoit les parchemins d'XP, pour le script (le moteur du jeu n'est pas charge pour ca : noms lus dans la page).
     // suite (5.37) : 6 premieres montees du plan global (Campagne, Tour, Raid, Arene en prive), dans son ordre : poids d'XP du farm.
-    if (u.pathname === '/plan' && req.method === 'GET') { const p = await planCalcule(ENG?.G || null); return send(res, 200, p.err ? p : { t: p.t, score: p.score, cible: p.cible && { id: p.cible.id, niveau: p.cible.niveau, xp: p.cible.xp, raison: p.cible.raison }, suite: (p.cartes || []).slice(0, 6).map(c => c.ids), marche: marcheConseil() }, 'application/json', CORS); }
+    if (u.pathname === '/plan' && req.method === 'GET') { const p = await planCalcule(ENG?.G || null); return send(res, 200, p.err ? p : { t: p.t, score: p.score, cible: p.cible && { id: p.cible.id, niveau: p.cible.niveau, xp: p.cible.xp, raison: p.cible.raison }, suite: (p.cartes || []).slice(0, 6).map(c => c.ids), marche: marcheConseil(), garder: (g => g?.cartes ? { ids: g.cartes.map(c => c.id), bonus: g.bonus, palier: g.palier, gardes: g.campagne.gardes, combats: g.campagne.avecTout } : null)((() => { try { return garderCalcule(); } catch { return null; } })()) }, 'application/json', CORS); }
     if (u.pathname === '/raid' && req.method === 'POST') return send(res, 200, await raidConseil(JSON.parse(await body(req))), 'application/json', CORS);
     if (u.pathname === '/conseil' && req.method === 'POST') {
       const q = JSON.parse(await body(req));
@@ -459,6 +475,8 @@ http.createServer(async (req, res) => {
       // le panneau les affiche depuis leur adresse d'origine, comme le jeu.
       // 5.63 : limite de puissance (V2) : trios acceptes sur le total, pour ton palier et pour chaque palier du guide.
       // 5.63 : guide d'un palier de Transcendance (resultats deja calcules, sans simulation).
+      // 5.69 : cartes a garder a la prochaine Transcendance (calcul Campagne et Tour du palier suivant, sans simulation).
+      if (u.pathname === '/api/garder') return send(res, 200, garderCalcule());
       if (u.pathname === '/api/guide') { const S = readJc(D('data', 'sauvegarde.json')); if (!S?.owned) return send(res, 404, { err: 'aucune sauvegarde' });
         let prive = null; if (EXT?.planPrive) { try { prive = await EXT.planPrive({ D, readJ: readJc, S }); } catch {} }
         const reel = Number.isInteger(S?.rb?.n) && S.rb.n > 0 ? S.rb.n : 0, n = u.searchParams.get('palier'), p = n == null || n === '' ? reel : Math.max(0, Math.min(20, Math.round(+n) || 0));

@@ -4,6 +4,13 @@ Les versions les plus récentes en premier. Les versions 1.x à 3.x sont résum�
 
 ---
 
+## 5.69.0
+
+- Nouveau : « Cartes à garder à la Transcendance » (page Sauvegarde). Règles lues dans le moteur V2 : les éditions, exclusives (raid, Souvenirs) et LR-X sont gardées d'office (`G.rebirthKeeps`), puis 5 cartes au choix et 1 UR ou SSR en bonus. KitsuAI garde des trios entiers : à chaque pas, le trio sûr à 3★ (au moins 60 %) qui couvre le plus de combats nouveaux par carte ajoutée, d'après le calcul Campagne du palier suivant (son plafond de puissance), puis des échanges d'une carte tant que ça garde plus de combats. Le calcul Tour du même palier départage. Sans simulation (`moteur/lib/garder.mjs`, `/api/garder`).
+- La carte montre les cartes d'office, les 6 à garder (combats perdus si on en retire une, LR qui peut devenir LR-X, place bonus), ce que tu perds par difficulté, l'étage de Tour après, et les échanges proches. Sans calcul au palier suivant, elle le demande ou prend celui de ton palier en le disant.
+- Script : sur l'écran Transcendance, encadré blanc sur la prochaine carte conseillée, vert sur les suivantes, rouge sur une carte choisie hors du conseil, avec « Garde ces 6 : X combats sûrs sur Y au palier N ». Rien n'est cliqué. Export : `lrx` (cartes déjà LR-X).
+- 7 tests de plus (`tests-puissance.mjs`).
+
 ## 5.68.4
 
 - Campagne et Tour, avant le calcul : le sous-titre de « Trios à tester » disait « toutes les combinaisons de 3 » même quand le nombre était déjà filtré par la limite de puissance. Il affiche maintenant « autorisés à N points, sur X combinaisons », ou que la limite n'est pas lue (moteur d'avant la V2). Le calcul et la durée prévue utilisaient déjà le nombre filtré (vérifié le 28/11 : 2 135 980 sur 2 162 940 à 28 points).
