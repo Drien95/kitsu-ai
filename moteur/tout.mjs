@@ -140,6 +140,29 @@ ${titre} (${tr.length} trios, ${((Date.now() - t1) / 1000).toFixed(0)} s)`);
     g.slice(0, 5).forEach((x, i) => console.log(`  ${i + 1}. ${x.t.map(short).join(' / ')} : ${Math.round(x.d)} degats`));
   };
   if (SAVE.guild?.boss && G.setupGwBoss) await bossGuilde('guilde', `Boss de guilde ${SAVE.guild.boss.name || ''} niv ${SAVE.guild.boss.lv}`, { ...SAVE.guild.boss, turns: SAVE.guild.boss.turns || 12, cap: 300000 }, SAVE.guild.minLv || 15);
+  // 5.66 : Boss mondial (V2, chaque semaine du lundi 0 h au dimanche 22 h, heure de Paris) : 3 essais par jour, 12 cycles, une barre
+  // de 300 000 PV au plus par combat ; le classement additionne les degats. La limite de puissance s'applique (G.wbTeam).
+  // Boss et niveau exportes par le script (GET /api/worldboss), sinon le boss de l'edition en cours au niveau 1.
+  const WB = G.WB; if (WB && G.setupWorldBoss && G.wbCurrent && G.wbBoss) {
+    const now = Date.now(), ed = G.wbCurrent(now), b = G.wbBoss(ed.idx), w = SAVE.worldboss || {}, lv = Math.max(1, +w.lv || 1);
+    const hp = Math.max(1, Math.min(WB.BAR, +w.hp || G.wbHp(lv))), id = +w.id || b.id, nom = w.name || b.name;
+    // Un combat rapporte au plus une barre (300 000) : beaucoup de trios la vident sans peine au debut. Le boss revient plus fort a
+    // chaque mort (stats x1,15 par niveau) : on note aussi aux niveaux +8 et +16 pour garder le trio qui videra encore la barre.
+    const t1 = Date.now(), NV = [lv, lv + 8, lv + 16], gb = n => ({ wb: true, id, lv: n, hp: n === lv ? hp : WB.BAR, turns: WB.TURNS || 12, cap: n === lv ? hp : WB.BAR });
+    const el = IDS.filter(x => LVF(x) >= (WB.MIN_LV || 15)), pick = el.slice().sort((a, b) => (CH[b].atk + CH[b].def) - (CH[a].atk + CH[a].def)).slice(0, 20), tr = [];
+    for (let a = 0; a < pick.length; a++) for (let c = a + 1; c < pick.length; c++) for (let d = c + 1; d < pick.length; d++) if (okT([pick[a], pick[c], pick[d]])) tr.push([pick[a], pick[c], pick[d]]);
+    if (tr.length) {
+      const moy = r => r.dmg.reduce((x, y) => x + y, 0) / r.dmg.length;
+      const r1 = await pool.runAll(tr.map(t => ({ type: 'gw', team: mkTeam(t), seeds: [1, 2], boss: gb(lv + 8) })), W, {}, 8);
+      const s1 = tr.map((t, i) => ({ t, d: moy(r1[i]) })).sort((x, y) => y.d - x.d).slice(0, 15), sd = Array.from({ length: 12 }, (_, i) => 100 + i);
+      const r2 = await pool.runAll(s1.flatMap(x => NV.map(n => ({ type: 'gw', team: mkTeam(x.t), seeds: sd, boss: gb(n) }))), W, {}, 1);
+      const g = s1.map((x, i) => { const par = NV.map((n, k) => Math.round(moy(r2[i * NV.length + k]))); return { t: x.t, par, d: par.reduce((u, v) => u + v, 0) / par.length }; }).sort((x, y) => y.d - x.d);
+      const titre = `Boss mondial ${nom} niv ${lv}${G.wbOpen(now) ? '' : ' (edition pas encore ouverte)'}`;
+      R0.mondial = { titre, edition: ed.key, niveaux: NV, barre: WB.BAR, essaisParJour: WB.TRIES, top: g.slice(0, 5).map(x => ({ equipe: x.t.map(short), ids: x.t, degats: x.par[0], parNiveau: x.par })) };
+      console.log(`\n${titre} (${tr.length} trios, ${((Date.now() - t1) / 1000).toFixed(0)} s, degats par combat aux niveaux ${NV.join(' / ')})`);
+      g.slice(0, 5).forEach((x, i) => console.log(`  ${i + 1}. ${x.t.map(short).join(' / ')} : ${x.par.join(' / ')}`));
+    }
+  }
   // Pain : pendant l'evenement ; niveau exporte par le script (sinon 1). Degats sur un Pain a PV pleins, plafonnes a ses PV.
   const P = G.PAIN; if (P && G.setupPain && Date.now() >= P.FROM && Date.now() < P.UNTIL) { const lv = SAVE.pain?.lv || 1; await bossGuilde('pain', `${P.NAME} (evenement de guilde) niv ${lv}`, { pain: true, lv, hp: P.HP, turns: P.TURNS, cap: P.HP }, P.MIN_LV || 15); }
 }
