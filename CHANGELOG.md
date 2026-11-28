@@ -4,6 +4,10 @@ Les versions les plus récentes en premier. Les versions 1.x à 3.x sont résum�
 
 ---
 
+## 5.68.4
+
+- Campagne et Tour, avant le calcul : le sous-titre de « Trios à tester » disait « toutes les combinaisons de 3 » même quand le nombre était déjà filtré par la limite de puissance. Il affiche maintenant « autorisés à N points, sur X combinaisons », ou que la limite n'est pas lue (moteur d'avant la V2). Le calcul et la durée prévue utilisaient déjà le nombre filtré (vérifié le 28/11 : 2 135 980 sur 2 162 940 à 28 points).
+
 ## 5.68.3
 
 - **Script, albums à réclamer : l'encadré blanc manquait.** Les boutons Réclamer du jeu n'existent qu'une fois l'anime choisi, et la bulle restait sans cible sur Ma collection. Le guide encadre maintenant l'étape suivante : le menu « Albums », puis l'anime qui a des paliers à réclamer, puis le bouton Réclamer ; pour les mini-collections finies, la liste « Mini-collections ».
