@@ -25,7 +25,7 @@ let html;
 try { html = await get(ROOT + '/'); }
 catch (e) {
   // Pas de connexion : on garde le moteur deja telecharge, s'il existe.
-  if (existsSync(D('engine', 'current.txt'))) { console.log(`kitsu.games injoignable (${e.message}) : moteur actuel garde (${readFileSync(D('engine', 'current.txt'), 'utf8').trim()}).`); process.exit(0); }
+  if (existsSync(D('engine', 'current.txt'))) { const v = readFileSync(D('engine', 'current.txt'), 'utf8').trim(); console.log(`kitsu.games injoignable (${e.message}) : moteur actuel garde (${v}).`); console.log(`@@ok ${v}`); process.exit(0); }
   throw e;
 }
 const start = new Set([...html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.js)"/g)].map(m => m[1]));
@@ -43,7 +43,7 @@ for (const v of existsSync(D('engine')) ? readdirSync(D('engine')) : []) {
   let man = null; try { man = JSON.parse(readFileSync(D('engine', v, 'manifest.json'), 'utf8')); } catch { continue; }
   const ancien = !man.depart && domPage && man.dom === path.basename(domPage) && estMoteurFichier(D('engine', v, 'assets', man.dom));
   if (man.depart === cleDepart || ancien) {
-    console.log(`Moteur ${v} deja present.`);
+    console.log(`Moteur ${v} deja present.`); console.log(`@@ok ${v}`); // 5.65.1 : etape « moteur » de l'ecran de demarrage
     if (!existsSync(D('engine', v, 'resume.json'))) { try { const { loadEngine } = await import('./lib/charger.mjs'), { enregistrer } = await import('./lib/resume.mjs'); const { G, B } = await loadEngine(v); enregistrer(G, B, v, null); } catch {} }
     process.exit(0);
   }
@@ -59,6 +59,7 @@ while (queue.length) {
   const f = path.join(tmp, 'assets', path.basename(p));
   const code = existsSync(f) ? await readFile(f, 'utf8') : await get(ROOT + p);
   if (!existsSync(f)) { await writeFile(f, code); console.log(`  ${path.basename(p)} (${Math.round(code.length / 1024)} Ko)`); }
+  console.log(`@@f ${seen.size} ${seen.size + new Set(queue.filter(x => !seen.has(x))).size} ${path.basename(p)} (${Math.round(code.length / 1024)} Ko)`); // 5.65.1 : barre de l'ecran de demarrage
   if (start.has(p)) codes.set(p, code);
   const dir = path.posix.dirname(p);
   for (const m of code.matchAll(/(?:from\s*|import\s*\(\s*|import\s*)["'`]([^"'`]+\.js)["'`]/g)) {
@@ -87,6 +88,7 @@ try {
   if (d) console.log(`Patch KITSU : ${d.nouvellesCartes.length} nouvelles cartes, ${d.cartesModifiees.length} cartes modifiees, ${d.nouveauxMondes.length} nouveaux mondes.`);
 } catch (e) { console.log('resume du patch impossible : ' + e.message); }
 console.log(`Moteur ${ver} telecharge : ${seen.size} fichiers dans ${out}`);
+console.log(`@@ok ${ver} nouveau`);
 // 5.42 : on garde le nouveau moteur et le precedent (comparaison du patch) ; les plus anciens (~23 Mo chacun) sont supprimes.
 if (avant && avant !== ver) try {
   const { readdirSync, rmSync, statSync } = await import('node:fs'); let n = 0, o = 0;
