@@ -4,6 +4,10 @@ Les versions les plus récentes en premier. Les versions 1.x à 3.x sont résum�
 
 ---
 
+## 5.68.3
+
+- **Script, albums à réclamer : l'encadré blanc manquait.** Les boutons Réclamer du jeu n'existent qu'une fois l'anime choisi, et la bulle restait sans cible sur Ma collection. Le guide encadre maintenant l'étape suivante : le menu « Albums », puis l'anime qui a des paliers à réclamer, puis le bouton Réclamer ; pour les mini-collections finies, la liste « Mini-collections ».
+
 ## 5.68.2
 
 - Règles et effets : onglet « V2 : Transcendance et plus ». Lu dans le moteur à chaque version (`lib/fiche.mjs`, champ `v2` de `/api/fiche`) : plafonds de puissance par nombre de Transcendances, coût d'1, 2 et 3 cartes par classe, niveau d'Éveil du compte, nombre de cartes par classe (MR, LR-X, X), collectif mixte, raids, Boss mondial, règles du marché, albums, énergie max. Explications des règles lues dans le code du jeu le 28/11 (Transcendance, Souvenirs, Éveil des cartes, doublons, tickets LR, quêtes, Cauchemar).

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KitsuAI - conseiller de combat, d'equipe et de tirage
 // @namespace    kitsu-ai
-// @version      5.68.2
+// @version      5.68.3
 // @description  Conseiller en direct pour kitsu.games (lecture seule, ne clique rien, desactive en arene)
 // @match        https://kitsu.games/*
 // @match        https://*.kitsu.games/*
@@ -45,7 +45,7 @@
       //   Alt+K                      replie / deplie le dock (deplacable a la souris par sa barre)
 
       (() => {
-        if (window.KitsuAI && window.KitsuAI.__v === '5.68.2') return;
+        if (window.KitsuAI && window.KitsuAI.__v === '5.68.3') return;
         try { window.KitsuAI?.stop?.(); } catch {}
         const B = window.BattleCore;
         const COST = { basic: 10, skill: 25, ult: 20, rest: -45 };
@@ -618,7 +618,7 @@
                 if (a) { n += a; noms.push(se.name); } }
               for (const m of G.MINI_COLLECTIONS || []) if (!cl[G.miniClaimKey ? G.miniClaimKey(m.id) : `mini:${m.id}`] && G.collectionProgress(S, m.ids).percent >= 100) mini++;
               let plein = false; try { plein = inv > 0 && typeof G.packs === 'function' && G.packs({ packs: { ...(S.packs || {}) }, vipUntil: S.vipUntil }, now).v > 96; } catch {}
-              if (n || mini) out.push({ id: 'album', view: 'collection', sel: '[data-cv-claim]:not([disabled]),[data-cv-mini]:not([disabled])',
+              if (n || mini) out.push({ id: 'album', view: 'collection', sel: '[data-cv-claim]:not([disabled]),[data-cv-mini]:not([disabled])', noms, mini,
                 txt: [n ? `${n} palier${n > 1 ? 's' : ''} d'album a reclamer (+${gems} gemmes${inv ? `, +${inv} invocations Shonen` : ''}) : Collection, choisis l'anime (${noms.slice(0, 2).join(', ')}${noms.length > 2 ? '...' : ''})` : '', mini ? `${mini} mini-collection${mini > 1 ? 's' : ''} finie${mini > 1 ? 's' : ''} : reclame le titre` : '', plein ? 'reserve Shonen au-dessus de 96 : invoque d\'abord, sinon le palier 25 % est refuse' : ''].filter(Boolean).join(' ; ') });
               albMemo = { S, t: now, a: (n || mini) ? out[out.length - 1] : null }; }
             } else {
@@ -736,7 +736,7 @@
         };
         const evScrolls = S => { const sc = S.ev?.sc || {}; return { n: (sc.s || 0) + (sc.m || 0) + (sc.l || 0), xp: (sc.s || 0) * 500 + (sc.m || 0) * 2500 + (sc.l || 0) * 10000, sc }; };
         const KitsuAI = {
-          __v: '5.68.2',
+          __v: '5.68.3',
           W: (() => { const d = { norm: W_NORM, boss: W_BOSS, nm: W_NM, tower: W_TOWER }, w = lsGet(LS.w, null); if (!w) return d; for (const k of Object.keys(d)) if (w[k]?.length === NF) d[k] = w[k]; return d; })(),
           _train: null,
 
@@ -1484,6 +1484,22 @@
                   const b = [...document.querySelectorAll(cl.sel)].find(x => vis(x) && !x.disabled);
                   if (b) return mark(b, cl.txt, 'cl' + cl.id);
                   if (goView(cl.view, cl.txt, 'clnav' + cl.id)) return;
+                  // 5.68.3 : albums V2. Les boutons Reclamer n'existent qu'une fois l'anime choisi (menu « Albums ») ou la liste
+                  // des mini-collections ouverte : on encadre l'etape suivante (menu, anime, liste) au lieu de ne rien montrer.
+                  if (cl.id === 'album' && cl.noms) {
+                    const txt = el => (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim(), vu = e => vis(e) && (e.checkVisibility ? e.checkVisibility() : true);
+                    const sansAcc = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), nom = cl.noms[0], cherche = n => sansAcc(n).slice(0, 14);
+                    // 1. Menu des albums ouvert : l'anime a reclamer.
+                    const opt = nom && [...document.querySelectorAll('[data-album],[data-cv-album],[data-sid],[role="option"],option,li,button,a,label')].filter(vu)
+                      .find(e => { const t = sansAcc(txt(e)); return t.length < 60 && t.startsWith(cherche(nom)) && !e.closest('#kitsuDock,.kitsu-panel'); });
+                    if (opt) return mark(opt, `${cl.txt} : choisis ${nom}`, 'clalb' + nom);
+                    // 2. Menu des albums ferme : « Albums · Tous les albums ».
+                    const menu = [...document.querySelectorAll('summary,button,[role="button"],[aria-haspopup],select')].filter(vu).find(e => /^[^a-z0-9]*albums\b/i.test(txt(e)) && !e.closest('#kitsuDock,.kitsu-panel'));
+                    if (menu && cl.noms.length) return mark(menu, `${cl.txt} : ouvre « Albums » et choisis ${nom}`, 'clalbm');
+                    // 3. Mini-collections finies : ouvre la liste.
+                    const mi = cl.mini && document.querySelector('details.cv-minis:not([open]) > summary');
+                    if (mi && vu(mi)) return mark(mi, `${cl.txt} : ouvre « Mini-collections »`, 'clmini');
+                  }
                   // Page Quetes : un hub a 3 cartes (Recompense quotidienne / Quetes / Parcours), puis la liste.
                   const qp = { streak: 'daily', quests: 'quests' }[cl.id];
                   if (qp) {
