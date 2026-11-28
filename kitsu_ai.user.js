@@ -1317,7 +1317,7 @@
                     if (ki > 0) return mark(null, `Transcendance : depense d'abord tes ${ki} Ki, ils seront perdus (tu recuperes ${v2.rembourse(S1)} Ki)`, 'rbtki');
                     if (n5 < 5) return mark([...document.querySelectorAll('.rbt-search')].find(vis) || null, `Transcendance : choisis tes 5 cartes (${n5}/5), puis 1 UR ou SSR en bonus. Le guide du palier du launcher dit lesquelles`, 'rbtsel' + n5);
                     if (!rbt.disabled) return mark(rbt, 'Transcendance : verifie tes cartes, puis clique (le jeu demande deux confirmations)', 'rbtgo'); }
-                  if (location.hash.split('/')[0] === '#market') { const mk = v2.marche()[0]; if (mk) return mark(null, `Marche : cherche ${short(mk.id)}, a acheter jusqu'a ${mk.prix} Ki (+${mk.gain} pts)`, 'mkt' + mk.id); }
+                  if (location.hash.split('/')[0] === '#market') { const mk = v2.marche()[0]; if (mk) return mark(null, mk.mode === 'doublons' ? `Marche : ${mk.copies} copie(s) de ${short(mk.id)} pour ${mk.prix} Ki au total : ${mk.vise} etoiles (+${mk.gain} pts)` : `Marche : cherche ${short(mk.id)}, a acheter jusqu'a ${mk.prix} Ki (+${mk.gain} pts)`, 'mkt' + mk.id); }
                 }
                 // 5.19.1 : avec le script prive, l'ecran de choix de la compo de la Tour suit son trio (html[data-kar-tour]),
                 // meme si d'autres combats restent au plan. Le reste des conseils ne change pas.
@@ -1889,7 +1889,7 @@
                 if (v2.memOuvert(S, now)) { const f = v2.memFin(S) - now, m = v2.memConseil(S, now); add(2, `Souvenirs : ${Math.floor(f / 86400000)} j ${Math.floor(f % 86400000 / 3600000)} h restants.${m ? ` Banniere conseillee : ${m.serie} (pity ${m.pity}/${m.max}, une LR de la banniere au bout)` : ''} La MR sort a 0,01 % : ne la vise pas`); }
                 const ev = v2.eveils(S, now); if (ev.length) add(ev[0].utile ? 3 : 6, `Eveil possible : ${short(ev[0].id)} (${ev[0].cost} essences sur ${ev[0].balance})${ev.length > 1 ? `, et ${ev.length - 1} autre${ev.length > 2 ? 's' : ''}` : ''}. Collection, onglet Eveil`);
                 const es = v2.essences(S); if (n > 0 && es) add(9, `Essences : ${es.balance} en reserve, ${es.earned}/130 cette semaine (guilde et autres ; Tour, Cauchemar et raid sans plafond)`);
-                const mk = v2.marche()[0]; if (mk) add(5, `Marche : ${short(mk.id)} a ${mk.prix} Ki (+${mk.gain} pts dans ton meilleur trio), moins cher que le pity d'une banniere`);
+                const mk = v2.marche()[0]; if (mk) add(5, mk.mode === 'doublons' ? `Marche : ${mk.copies} doublon(s) de ${short(mk.id)} pour ${mk.prix} Ki : ${mk.vise} etoiles${mk.vise >= 7 ? ', Eveil possible au niveau 99' : ''} (+${mk.gain} pts)` : `Marche : ${short(mk.id)} a ${mk.prix} Ki (+${mk.gain} pts dans ton meilleur trio)`);
               }
             } catch {}
             items.sort((a, b) => a.prio - b.prio);

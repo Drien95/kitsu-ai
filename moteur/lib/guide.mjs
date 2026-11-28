@@ -82,10 +82,21 @@ export function guidePalier({ G, S, n, R, jeu = null, prive = null }) {
   for (const x of campagne?.plan || []) ajoute(x.ids, 'Campagne'); if (tour?.meilleur?.ids) ajoute(tour.meilleur.ids, 'Tour'); for (const x of plan?.cartes || []) ajoute(x.ids, 'plan d’XP');
   const boost = [...vus.values()].map(v => { const c = CH[v.id], cl = classe(c), st = +S?.stars?.[v.id] || 0, lv = +S?.lv?.[v.id]?.l || 1, ev = evs.has(v.id);
     const manque = [...(st < 7 ? [`${7 - st} étoile${7 - st > 1 ? 's' : ''} (doublons)`] : []), ...(lv < 99 ? [`niveau ${lv} sur 99`] : [])];
-    return { id: v.id, carte: c?.n || String(v.id), classe: cl, etoiles: st, niveau: lv, eveillee: ev, essences: COUT[cl] ?? null, pret: !ev && !manque.length, manque, dans: [...v.raisons], poids: v.n }; })
+    return { id: v.id, carte: c?.n || String(v.id), classe: cl, etoiles: st, niveau: lv, eveillee: ev, essences: COUT[cl] ?? null, pret: !ev && !manque.length, manque, dans: [...v.raisons], poids: v.n, doublons: doublonsMarche(S, v.id, st) }; })
     .filter(x => !x.eveillee).sort((a, b) => (b.pret - a.pret) || (b.poids - a.poids) || (a.manque.length - b.manque.length)).slice(0, 12);
-  const boostInfo = { cartes: boost, essencesParSemaine: 130, debloque: n > 0, regle: 'Éveil : 7 étoiles et niveau 99, après une Transcendance. Une carte normale passe en X (ATK et DEF x1,2, étoiles remises à 0, une LR devient LR-X avec un 2e passif) ; édition, raid ou MR : +10 % et niveau 100.' };
+  const budget = { ki, rendus: refund, total: ki == null && refund == null ? null : (ki || 0) + (refund || 0), pity: 2500 };
+  const boostInfo = { cartes: boost, budget, essencesParSemaine: 130, debloque: n > 0, regle: 'Éveil : 7 étoiles et niveau 99, après une Transcendance. Une carte normale passe en X (ATK et DEF x1,2, étoiles remises à 0, une LR devient LR-X avec un 2e passif) ; édition, raid ou MR : +10 % et niveau 100.' };
   const manque = [...(campagne ? [] : ['campagne']), ...(tour ? [] : ['tour']), ...(souvenirs || n === 0 ? [] : ['souvenirs'])];
   return { palier: n, reel, plafond: L.plafond, paliers: PALIERS, compositions: compositions(G, L), trios: { autorises: cpt.ok, total: cpt.total, cartes: ids.length },
     campagne, tour, plan, souvenirs, suivant, rush, boost: boostInfo, transcendance: { niveauCompte: S?.acct?.lv ?? null, gemmesRendues: refund, eveil: S?.eveil || null, regles }, manque };
+}
+
+// 5.66 : doublons au marche pour monter une carte a 7 etoiles (chaque copie fusionnee : +1 etoile, plafond 7).
+// Lots a prix fixe ou encheres de la meme carte, les moins chers d'abord. Le Ki rendu par la Transcendance sert de budget.
+export function doublonsMarche(S, id, etoiles, ETOILES_PAR_COPIE = 1) {
+  const besoin = Math.max(0, Math.ceil((7 - (+etoiles || 0)) / ETOILES_PAR_COPIE));
+  const lots = (S?.market?.lots || []).filter(l => +l.card === +id && l.mode !== 'exchange' && Number.isFinite(+l.price) && +l.price > 0)
+    .map(l => ({ prix: +l.price, mode: l.mode || 'fixed', etoiles: +l.st || 0, fin: l.ends || null })).sort((a, b) => a.prix - b.prix);
+  const pris = lots.slice(0, besoin), cout = pris.reduce((a, l) => a + l.prix, 0);
+  return { besoin, enVente: lots.length, achetables: pris.length, cout: pris.length ? cout : null, complet: besoin > 0 && pris.length >= besoin, lots: pris };
 }
