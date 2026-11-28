@@ -15,6 +15,10 @@ Albums 2.0 et mini-collections (règles lues dans le moteur V2 W-nys6m9, 28/11 ;
 - **Progresser** : dans le marché, à gain égal pour tes trios (0,5 pt près), le lot qui fait passer un palier d'album passe devant et le dit ; chaque bannière rappelle le pourcentage de son album et son prochain palier.
 - **Tests** : `tests-puissance.mjs` passe à 45 tests (11 pour les albums, faux moteur).
 
+## 5.67.1
+
+- Panneau : badge de la classe V2 sur chaque portrait (Ta collection, fiche, tableaux). MR : liseré arc-en-ciel et badge MR (avant : badge LR) ; LR-X, UR-X, SSR-X : coin « X », double liseré et badge de la classe. Maquette validée le 28/11.
+
 ## 5.67.0
 
 Raids, boss de guilde et Boss mondial lus dans le moteur V2 (W-nys6m9, 28/11).
