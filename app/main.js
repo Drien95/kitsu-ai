@@ -35,7 +35,15 @@ async function startServer() {
   fs.mkdirSync(DATA, { recursive: true });
   const hasEngine = fs.existsSync(path.join(DATA, 'engine', 'current.txt'));
   loading(hasEngine ? 'Verification du moteur du jeu...' : 'Premier lancement : telechargement du moteur du jeu (environ 20 Mo)...');
-  await new Promise(res => { const p = node('telecharger.mjs'); p.stdout.on('data', d => srvLog.push(String(d))); p.stderr.on('data', d => srvLog.push(String(d))); p.on('close', res); });
+  // 5.65.1 : la verification du moteur ne bloque plus le demarrage (maj du jeu du 28/11 : un moteur qui garde un minuteur actif
+  // laissait telecharger.mjs ouvert, l'ecran restait sur « Verification du moteur du jeu... » et la mise a jour de KitsuAI,
+  // cherchee seulement apres, n'arrivait jamais). Au bout de 3 min, on arrete et on garde le moteur deja present.
+  await new Promise(res => {
+    const p = node('telecharger.mjs'), t0 = Date.now(), base = hasEngine ? 'Verification du moteur du jeu' : 'Premier lancement : telechargement du moteur du jeu (environ 20 Mo)';
+    const ligne = d => { const l = String(d).trim().split('\n').pop(); srvLog.push(String(d)); if (l) loading(`${base}...<br><small style="color:#6b7280">${l.replace(/</g, '&lt;').slice(0, 120)}</small>`); };
+    const stop = setTimeout(() => { srvLog.push('verification du moteur arretee apres 3 min\n'); try { p.kill(); } catch {} }, 180000);
+    p.stdout.on('data', ligne); p.stderr.on('data', ligne); p.on('close', () => { clearTimeout(stop); res(); });
+  });
   if (!fs.existsSync(path.join(DATA, 'engine', 'current.txt'))) { loading('Impossible de telecharger le moteur du jeu. Verifie ta connexion puis relance KitsuAI.'); return false; }
   loading('Demarrage du serveur local...');
   srv = node('serveur.mjs');
@@ -83,6 +91,9 @@ let MAJ = { etat: 'inconnu', version: null, pct: 0, msg: '' }, manualCheck = fal
 const maj = patch => { MAJ = { ...MAJ, ...patch }; win?.webContents.send('maj', MAJ); };
 autoUpdater.on('checking-for-update', () => maj({ etat: 'recherche' }));
 autoUpdater.on('update-available', i => { maj({ etat: 'disponible', version: i.version, pct: 0 }); if (!win?.isVisible()) new Notification({ title: `KitsuAI ${i.version} disponible`, body: 'Ouvre le panneau pour voir les nouveautes et mettre a jour.', icon: ICON }).show(); });
+// 5.65.1 : panneau pas encore ouvert (demarrage en cours ou bloque) : la mise a jour se telecharge seule et s'installe en quittant.
+autoUpdater.on('update-available', i => { if (!pret) { maj({ etat: 'telechargement', pct: 0, version: i?.version }); autoUpdater.downloadUpdate().catch(() => {}); } });
+autoUpdater.on('update-downloaded', i => { if (!pret) loading(`KitsuAI ${i.version} est telechargee.<br>Clic droit sur l'icone pres de l'horloge, « Quitter KitsuAI », puis relance : elle s'installe.`); });
 autoUpdater.on('update-not-available', () => { maj({ etat: 'a-jour', version: null }); if (manualCheck) dialog.showMessageBox({ type: 'info', title: 'KitsuAI', message: `Tu as deja la derniere version (${app.getVersion()}).` }); manualCheck = false; });
 autoUpdater.on('download-progress', p => maj({ etat: 'telechargement', pct: Math.round(p.percent || 0) }));
 autoUpdater.on('update-downloaded', i => { maj({ etat: 'prete', version: i.version, pct: 100 }); if (!win?.isVisible()) new Notification({ title: 'Mise a jour prete', body: `KitsuAI ${i.version} s'installera au prochain redemarrage.`, icon: ICON }).show(); });
@@ -113,8 +124,9 @@ app.whenReady().then(async () => {
   // Lance avec Windows (--cache) : aucune fenetre tant qu'on ne clique pas sur l'icone.
   const cache = process.argv.includes('--cache');
   if (!cache) createWindow(); createTray();
-  if (await startServer()) { pret = true; win?.loadURL(`http://127.0.0.1:${PORT}/`); setInterval(lireAlertes, 15000); }
+  // 5.65.1 : mise a jour cherchee AVANT de demarrer le serveur, pour qu'un correctif arrive meme si le demarrage bloque.
   checkUpdates(); setInterval(checkUpdates, 6 * 3600 * 1000);
+  if (await startServer()) { pret = true; win?.loadURL(`http://127.0.0.1:${PORT}/`); setInterval(lireAlertes, 15000); }
 });
 app.on('window-all-closed', e => e.preventDefault());
 app.on('before-quit', () => { quitting = true; if (srv) srv.kill(); });
