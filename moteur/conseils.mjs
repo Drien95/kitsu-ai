@@ -111,9 +111,10 @@ if (PARTS.includes('marche') && SAVE.market) {
   if (LIM.actif) top8.push(...own.filter(id => CH[id].r !== 'M' && !top8.includes(id)).sort((a, b) => (CH[b].atk + CH[b].def) - (CH[a].atk + CH[a].def)).slice(0, 4));
   const pairs = []; for (let a = 0; a < top8.length; a++) for (let b = a + 1; b < top8.length; b++) pairs.push([top8[a], top8[b]]);
   const memo = new Map();
-  const valeur = async (id, lv) => {
-    const k = id + ':' + lv; if (memo.has(k)) return memo.get(k);
-    const cand = pairs.filter(p => !p.includes(id)).map(p => [id, ...p]).filter(okT), o = { lv: { [id]: lv }, stars: { [id]: 0 } };
+  // 5.66 : une carte achetee garde son niveau et ses etoiles (regle V2) : le lot est joue avec les siennes.
+  const valeur = async (id, lv, st = 0) => {
+    const k = id + ':' + lv + ':' + st; if (memo.has(k)) return memo.get(k);
+    const cand = pairs.filter(p => !p.includes(id)).map(p => [id, ...p]).filter(okT), o = { lv: { [id]: lv }, stars: { [id]: Math.min(7, +st || 0) } };
     if (!cand.length) { const v = { ids: null, gain: null, s2: null, horsLimite: true }; memo.set(k, v); return v; }
     const q = await evalTeams(cand.map(t => mk(t, o)), QUICK, [1]), i = q.map((r, j) => [r.v, j]).sort((x, y) => y[0] - x[0])[0][1];
     const r = (await evalTeams([mk(cand[i], o)]))[0], v = { ids: cand[i], gain: +(100 * (r.v - base.v)).toFixed(1), s2: pct(r.s2) }; memo.set(k, v); return v;
@@ -130,7 +131,7 @@ if (PARTS.includes('marche') && SAVE.market) {
   // 5.66 : toutes les cartes en vente sont essayees (exclusives, edition, raid, MR comprises), pas seulement les 25 plus fortes.
   const forceDe = id => (CH[id].atk + CH[id].def) * (lotDe.get(id)?.prix != null ? 2 : 1);
   const cand = [...vus.keys()].sort((a, b) => forceDe(b) - forceDe(a)).slice(0, 60);
-  const lots = []; for (const id of cand) { const L = lotDe.get(id), lv = L?.prix != null ? L.niveau : vus.get(id), v = await valeur(id, lv);
+  const lots = []; for (const id of cand) { const L = lotDe.get(id), lv = L?.prix != null ? L.niveau : vus.get(id), v = await valeur(id, lv, L?.prix != null ? L.etoiles : 0);
     lots.push({ carte: nom(id), id, rarete: R[CH[id].r], niveau: lv, prix: L?.prix ?? null, mode: L?.mode || null, etoiles: L?.etoiles || 0, fin: L?.fin || null,
       parMilleKi: L?.prix && v.gain != null ? +(1000 * v.gain / L.prix).toFixed(2) : null, ...v }); }
   lots.sort((a, b) => b.gain - a.gain);
@@ -141,7 +142,8 @@ if (PARTS.includes('marche') && SAVE.market) {
     if (!CH[f.card]) continue; const v = await valeur(f.card, f.lv || 1), garde = utiles.has(lot.card);
     offres.push({ donnes: nom(lot.card), donnesId: lot.card, recois: nom(f.card), recoisId: f.card, niveau: f.lv || 1, gain: v.gain, ids: v.ids, verdict: garde ? 'refuser : ta carte est dans une de tes meilleures equipes' : v.gain > 0.5 ? 'accepter' : 'sans interet pour tes equipes' });
   }
-  // 5.66 : doublons pour monter a 7 etoiles une carte de tes meilleurs trios (chaque copie fusionnee : +1 etoile, plafond 7).
+  // 5.66 : doublons pour monter a 7 etoiles une carte de tes meilleurs trios. Regle V2 lue dans le moteur : une copie recue
+  // compte comme +1 copie, puis la fusion donne +1 etoile par copie (jamais les etoiles de la copie), plafond 7.
   // Gain mesure : le trio rejoue avec les etoiles atteintes. A 7 etoiles et niveau 99, la carte peut aussi etre eveillee (LR-X, X).
   const doublons = [];
   for (const id of [...utiles].filter(id => (stOf(id) || 0) < 7)) {

@@ -72,7 +72,7 @@ export function guidePalier({ G, S, n, R, jeu = null, prive = null }) {
   const meilleure = sources[0], parJour = 144; // +1 energie toutes les 10 min
   const jours = xp => xp == null || !meilleure ? null : +(xp / (meilleure.parEnergie * parJour)).toFixed(1);
   const rush = { niveau: lvC, restant, joursRestant: jours(restant), apresTranscendance: Array.from({ length: 99 }, (_, i) => besoin(i + 1, reel + 1)).reduce((a, b) => a + b, 0), sources, energieParJour: parJour,
-    boutique: { energie: 25, ki: 30, xp: meilleure ? Math.round(25 * meilleure.parEnergie) : null }, quetes: 'quêtes du jour : 25 XP chacune, +60 quand toutes sont faites' };
+    boutique: { energie: 25, ki: 30, xp: meilleure ? Math.round(25 * meilleure.parEnergie) : null, refuseAuDela: 74, plafond: 99 }, quetes: 'quêtes du jour : 6 par jour, 25 XP de compte et 1 Ki chacune, +60 XP et +2 Ki quand les 6 sont faites ; série de connexion de 7 jours : 61 Ki' };
   rush.joursApres = jours(rush.apresTranscendance);
   // 5.65 : quoi booster. Eveil de carte (apres une Transcendance, 7 etoiles et niveau 99), cout en essences (130 par semaine au plus).
   const COUT = { MR: 300, 'LR-X': 100, LR: 100, 'UR-X': 60, UR: 60, 'SSR-X': 40, SSR: 40 };
