@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KitsuAI - conseiller de combat, d'equipe et de tirage
 // @namespace    kitsu-ai
-// @version      5.71.1
+// @version      5.71.2
 // @description  Conseiller en direct pour kitsu.games (lecture seule, ne clique rien, desactive en arene)
 // @match        https://kitsu.games/*
 // @match        https://*.kitsu.games/*
@@ -45,7 +45,7 @@
       //   Alt+K                      replie / deplie le dock (deplacable a la souris par sa barre)
 
       (() => {
-        if (window.KitsuAI && window.KitsuAI.__v === '5.71.1') return;
+        if (window.KitsuAI && window.KitsuAI.__v === '5.71.2') return;
         try { window.KitsuAI?.stop?.(); } catch {}
         const B = window.BattleCore;
         const COST = { basic: 10, skill: 25, ult: 20, rest: -45 };
@@ -312,7 +312,10 @@
         const domFile = () => MOTEUR?.file || (assetUrl(/\/assets\/dom-[^/]+\.js$/) || '').split('/').pop();
         const localPing = async () => {
           try { await trouveMoteur(); } catch {}
-          const r = await localAsk('/ping?v=' + encodeURIComponent(window.KitsuAI?.__v || ''), null, 1500); localPC.t = Date.now(); localPC.ok = !!r?.ok && (!r.dom || r.dom === domFile()); localPC.fils = r?.fils || 0;
+          const r = await localAsk('/ping?v=' + encodeURIComponent(window.KitsuAI?.__v || ''), null, 3000); localPC.t = Date.now(); localPC.ok = !!r?.ok && (!r.dom || r.dom === domFile()); localPC.fils = r?.fils || 0;
+          // 5.71.2 : « joint » = le serveur du PC repond, meme si son moteur de combat n'est pas a jour. La sauvegarde, l'etat du jeu
+          // et le plan (bannieres, XP) n'ont pas besoin du moteur : ils continuent. Un ping perdu (PC charge) ne coupe pas tout de suite.
+          if (r?.ok) localPC.vu = Date.now(); localPC.joint = !!r?.ok || Date.now() - (localPC.vu || 0) < 3 * 60000;
           localPC.msg = r?.ok && r.dom && r.dom !== domFile() ? 'moteur du PC pas a jour : panneau KitsuAI, « Mettre a jour » puis « Recharger le moteur »' : r?.ok ? '' : 'non lance';
           // Reglages de l'IA entraines sur le PC (panneau local) : adoptes s'ils sont plus recents.
           if (localPC.ok && r.poidsT && r.poidsT > (lsGet('kitsu_ai_wLocalT', 0) || 0)) {
@@ -328,7 +331,7 @@
         // Sauvegarde automatique (a chaque changement de collection, sinon toutes les 30 min) et etat du jeu pour les alertes.
         let lastSaveSig = '', lastSaveT = 0;
         const localSync = async () => {
-          if (!localPC.ok || !window.KitsuAI || !G) return;
+          if (!localPC.joint || !window.KitsuAI || !G) return;
           try {
             const S = save(), sig = JSON.stringify([Object.keys(S.owned || {}).length, Object.values(S.lv || {}).reduce((a, x) => a + (x?.l || 0), 0), Object.values(S.stars || {}).reduce((a, x) => a + x, 0), (S.pve?.team || []).join()]);
             if (sig !== lastSaveSig || Date.now() - lastSaveT > 30 * 60000) { const d = await window.KitsuAI.exportData(); const r = await localAsk('/sauvegarde', d, 4000); if (r?.ok) { lastSaveSig = sig; lastSaveT = Date.now(); } }
@@ -717,7 +720,8 @@
         // Depuis la V2 ils se depensent sur n'importe quelle banniere (bouton « Tickets d'invocation »), aux taux de la banniere.
         const packsNow = (S, now = Date.now()) => { const vip = (+S.vipUntil || 0) > now, cap = vip ? 20 : 10, per = vip ? 18e4 : 36e4, p = S.packs || { v: cap, t: now }; let v = Math.max(0, Math.round(+p.v || 0)); if (v < cap) v = Math.min(cap, v + Math.floor((now - (+p.t || now)) / per)); return { v, cap, fullIn: v >= cap ? 0 : Math.ceil(((cap - v) * per - ((now - (+p.t || now)) % per)) / 60000) }; };
         // 5.70 : plan d'invocation du launcher (/plan invocation) : banniere conseillee, verdict gemmes, LR utiles du ticket LR et de la boutique.
-        const planInv = () => { const p = lsGet('kitsu_ai_planxp', null); return p && Date.now() - p.t < 6 * 3600000 && p.invocation ? p.invocation : null; };
+        // 5.71.2 : 24 h (la mesure depend de la collection, pas de l'heure) ; relu chaque minute sur l'ecran des bannieres quand le PC repond.
+        const planInv = () => { const p = lsGet('kitsu_ai_planxp', null); return p && Date.now() - p.t < 24 * 3600000 && p.invocation ? p.invocation : null; };
         const slugBan = n => String(n || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
         // Bannieres ouvertes (normales et Souvenirs) et etat des moyens de paiement, envoyes au PC dans /jeu.
         const invocEtat = (S, now = Date.now()) => { const ouv = []; for (const b of G?.BANNERS || []) { let n = false, m = false; try { n = typeof G.bannersOpen === 'function' ? !!G.bannersOpen(now, b) : b.until > now; } catch {} try { m = typeof G.memoryBannerOpen === 'function' && !!G.memoryBannerOpen(S, now, b); } catch {} if (n || m) ouv.push({ serie: b.series, souvenir: m }); }
@@ -746,7 +750,7 @@
         };
         const evScrolls = S => { const sc = S.ev?.sc || {}; return { n: (sc.s || 0) + (sc.m || 0) + (sc.l || 0), xp: (sc.s || 0) * 500 + (sc.m || 0) * 2500 + (sc.l || 0) * 10000, sc }; };
         const KitsuAI = {
-          __v: '5.71.1',
+          __v: '5.71.2',
           W: (() => { const d = { norm: W_NORM, boss: W_BOSS, nm: W_NM, tower: W_TOWER }, w = lsGet(LS.w, null); if (!w) return d; for (const k of Object.keys(d)) if (w[k]?.length === NF) d[k] = w[k]; return d; })(),
           _train: null,
 
@@ -1315,6 +1319,7 @@
               if (rev) return mark(rev, 'revele tout : rien a choisir sur ces cartes', 'inv-reveal');
               const pi = planInv(), pk = packsNow(S), multis = Math.max(0, +S.multis || 0), gold = Math.max(0, Math.round(+S.gold || 0));
               const lrTxt = gold > 0 ? ` · ticket LR (${gold}) : quand tu veux${pi?.utilesLR?.length ? `, ${pi.utilesLR.length} LR utiles sur ~110` : ''}` : '';
+              if ((!pi?.mesure || !pi.choix) && !localPC.joint) return surInv ? mark(null, `conseil de banniere indisponible : le script ne joint pas KitsuAI sur ton PC (lance l'application, puis recharge la page du jeu). En attendant : x10 seulement, jamais x1 ni x5 (pas de pity)`, 'inv-pc') : null;
               if (!pi?.mesure || !pi.choix) return surInv ? mark(null, `banniere pas encore mesuree avec tes cartes : lance « Mesurer les bannieres » dans le launcher, page Progresser (bloc Plan d'invocation) ; si tu viens de le faire, le conseil arrive en moins d'une minute. En attendant : x10 seulement, jamais x1 ni x5 (pas de pity)`, 'inv-mesure') : null;
               const ch = pi.choix, nomB = `${ch.souvenir ? 'Souvenirs ' : ''}${ch.serie}`, pourquoi = ch.utile && ch.carte ? ` (${ch.carte.nom} ${ch.carte.rarete} : ${ch.carte.gain > 0 ? '+' : ''}${ch.carte.gain} pts de 3 etoiles pour toi${ch.carte.gain < 3 ? ', sous l\'ecart de mesure de 3 pts : les bannieres se valent presque' : ''})` : ' (aucune carte ne t\'aide vraiment, mais c\'est la meilleure)';
               const offerte = multis > 0, tickets = pk.v >= 10, gemmes = pi.gemmes === 'tirer' && (+S.ki || 0) >= 50;
