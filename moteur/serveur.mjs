@@ -358,7 +358,7 @@ function lancerEtape(action, o = {}, apres = null, chaine = null) {
   const A = ACTIONS[action]; if (!A) throw new Error('action inconnue');
   if (A.admin && !PARTAGE.identite().admin) throw new Error('reserve au PC validateur');
   const fils = Math.max(1, NCPU - Math.max(1, reglages().filsReserves)); // des fils restent libres pour le conseil en combat
-  const args = [...A.cmd, ...(A.opts ? A.opts(o) : []), ...(['tout', 'mode', 'entrainer', 'imitation', 'equipes', 'conseils', 'souvenirs', 'invocation', 'ideale', 'tour', 'cauchemar3', 'tourExact', 'comparerIA'].includes(action) ? ['--fils', String(fils)] : [])];
+  const args = [...A.cmd, ...(A.opts ? A.opts(o) : []), ...(['tout', 'mode', 'entrainer', 'imitation', 'equipes', 'conseils', 'souvenirs', 'invocation', 'ideale', 'tour', 'cauchemar3', 'tourExact', 'tourExactIdeale', 'comparerIA'].includes(action) ? ['--fils', String(fils)] : [])];
   const p = spawn(process.execPath, args, { cwd: here, env: { ...process.env, KITSU_MOTEUR: here } });
   // Priorite « inactive » pour tout calcul (prive compris) : YouTube, le jeu et le conseil en combat passent devant, sans perte quand le PC est libre.
   try { os.setPriority(p.pid, os.constants.priority.PRIORITY_LOW); } catch {}
@@ -484,7 +484,11 @@ http.createServer(async (req, res) => {
       // 5.69 : cartes a garder a la prochaine Transcendance (calcul Campagne et Tour du palier suivant, sans simulation).
       if (u.pathname === '/api/garder') return send(res, 200, garderCalcule());
       // 5.71 : equipe ideale (toutes les cartes du jeu) : resultats par mode et par palier, et l'etape en cours d'un calcul arrete.
-      if (u.pathname === '/api/ideale') { const r = {}; for (const m of ['tour', 'cauchemar']) for (let n = 0; n <= 9; n++) { const x = readJc(D('resultats', `ideale-${m}-p${n}.json`)), e = readJc(D('resultats', `ideale-${m}-p${n}.etat.json`)); if (x || e) (r[m] ??= {})[n] = { resultat: x || null, etape: e?.etape ?? null }; } return send(res, 200, r); }
+      if (u.pathname === '/api/ideale') { const r = {}; for (const m of ['tour', 'cauchemar']) for (let n = 0; n <= 9; n++) { const x = readJc(D('resultats', `ideale-${m}-p${n}.json`)), e = readJc(D('resultats', `ideale-${m}-p${n}.etat.json`)); if (x || e) (r[m] ??= {})[n] = { resultat: x || null, etape: e?.etape ?? null }; }
+        // 5.71.1 : departage de l'equipe ideale avec le conseil exact, si l'extension locale le propose (action tourExactIdeale).
+        r.exactDispo = !!ACTIONS.tourExactIdeale; const reel = (S => Number.isInteger(S?.rb?.n) && S.rb.n > 0 ? S.rb.n : 0)(readJc(D('data', 'sauvegarde.json')));
+        if (r.exactDispo) for (let n = 0; n <= 9; n++) { const x = readJc(D('resultats', fichierDuPalier('tour-exact-ideale', n, reel))); if (x && (x.palier ?? x.transcendances ?? n) === n) (r.exact ??= {})[n] = x; }
+        return send(res, 200, r); }
       if (u.pathname === '/api/guide') { const S = readJc(D('data', 'sauvegarde.json')); if (!S?.owned) return send(res, 404, { err: 'aucune sauvegarde' });
         let prive = null; if (EXT?.planPrive) { try { prive = await EXT.planPrive({ D, readJ: readJc, S }); } catch {} }
         const reel = Number.isInteger(S?.rb?.n) && S.rb.n > 0 ? S.rb.n : 0, n = u.searchParams.get('palier'), p = n == null || n === '' ? reel : Math.max(0, Math.min(20, Math.round(+n) || 0));
