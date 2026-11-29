@@ -2,7 +2,7 @@
 
 Conseiller et guide complet pour **KITSU** (kitsu.games), le jeu de cartes anime au tour par tour.
 
-Version documentée : **5.70.3**. Historique détaillé : `CHANGELOG.md`. Dépôt public : https://github.com/Drien95/kitsu-ai (copie locale : `C:\Project\PROJECT_KITSU`).
+Version documentée : **5.71.0**. Historique détaillé : `CHANGELOG.md`. Dépôt public : https://github.com/Drien95/kitsu-ai (copie locale : `C:\Project\PROJECT_KITSU`).
 
 ## Télécharger
 
@@ -742,6 +742,7 @@ Ouvrir la console (F12) sur kitsu.games :
 | 5.21.0 | Plan d'XP et de bannière unique : toutes tes montées et tes gemmes pesées sur la Campagne Cauchemar, la Tour, le Raid (et l'Arène avec le script privé), coût en XP compris ; score « modèle parfait » sur 100 ; le script donne les parchemins à la carte n°1 |
 | 5.22.0 | Base commune (coupée par défaut) : les calculs Campagne peuvent être partagés entre joueurs, chaque résultat est rejoué par un autre PC avant d'être utilisé, ton calcul saute ce que les autres ont déjà résolu avec tes cartes ; IA commune publiée (`poids-communs.json`) ; serveur Cloudflare gratuit dans `partage/` |
 | 5.22.1 | Base commune : les lots sont stockés dans D1 (gratuit, sans carte bancaire) au lieu de R2, qui exige un moyen de paiement |
+| 5.71.0 | Équipe idéale parmi toutes les cartes du jeu (Tour, ou Campagne Cauchemar) au palier choisi : nouveau calcul `ideale.mjs`, bloc dans Progresser. |
 | 5.70.3 | Onglet Tirage et objectif de gemmes : suivent la mesure du PC (« Mesurer les bannières »), même verdict que le guide. Sélecteurs albums et menu Jouer mis à jour. |
 | 5.70.2 | Guide des bannières : encadre « Tout révéler » sur l'écran des cartes de dos, puis « Fermer » quand il ne reste rien à invoquer. |
 | 5.70.1 | Guide des bannières : une mesure toute fraîche du launcher est vue en moins d'une minute (avant : jusqu'à 10 min). Le guide renvoie à la page Progresser. |
