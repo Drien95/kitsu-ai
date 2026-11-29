@@ -226,9 +226,23 @@ if (PARTS.includes('invocation')) {
   for (const id of mine.slice().sort((a, b) => force(b) - force(a))) { if (ref.length >= 12) break; if (!ref.includes(id)) ref.push(id); }
   const lv99 = id => EV.niveauMax(id), mk99 = (ids, o = {}) => mk(ids, { ...o, lv: Object.fromEntries(ids.map(id => [id, o.lv?.[id] ?? lv99(id)])) });
   const meilleur = async (trios, o) => { if (!trios.length) return null; const q = await evalTeams(trios.map(t => mk99(t, o)), QUICK, [1]); const ord = q.map((r, i) => [r.v, i]).sort((a, b) => b[0] - a[0]).slice(0, 3); const fin = await evalTeams(ord.map(([, i]) => mk99(trios[i], o))); const k = fin.map((r, j) => [r.v, j]).sort((a, b) => b[0] - a[0])[0][1]; return { t: trios[ord[k][1]], ...fin[k] }; };
-  const tri = []; for (let a = 0; a < ref.length; a++) for (let b = a + 1; b < ref.length; b++) for (let c = b + 1; c < ref.length; c++) { const t = [ref[a], ref[b], ref[c]]; if (okT(t)) tri.push(t); }
+  const trios = () => { const t0 = []; for (let a = 0; a < ref.length; a++) for (let b = a + 1; b < ref.length; b++) for (let c = b + 1; c < ref.length; c++) { const t = [ref[a], ref[b], ref[c]]; if (okT(t)) t0.push(t); } return t0; };
+  let tri = trios(), base = (await meilleur(tri)) || { t: null, v: 0, s2: 0, s3: 0 };
+  // 5.71.3 : grosse collection (1 000+ cartes) : la force brute (ATK + DEF) ne trouve pas toujours les cartes du meilleur trio
+  // (Tomura, 4 690, hors des 12 premieres alors qu'il est dans le meilleur trio). Crible : chaque autre carte LR/UR/MR possedee
+  // prend la place de chacune des 3 cartes du trio de reference (combats rapides) ; les 4 meilleures entrent dans la reference.
+  if (base.t) {
+    const autres = mine.filter(id => !ref.includes(id)), essais = [];
+    for (const id of autres) for (let j = 0; j < 3; j++) { const t = base.t.slice(); t[j] = id; if (okT(t)) essais.push([id, t]); }
+    if (essais.length) {
+      const q = await evalTeams(essais.map(([, t]) => mk99(t)), QUICK, [1]), score = new Map();
+      essais.forEach(([id], i) => score.set(id, Math.max(score.get(id) ?? -1, q[i].v)));
+      const plus = [...score].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([id]) => id);
+      ref.push(...plus); tri = trios(); base = (await meilleur(tri)) || base;
+      log(`invocation : crible de ${autres.length} cartes, ajoutees a la reference : ${plus.map(nom).join(', ')}`);
+    }
+  }
   const pairs = []; for (let a = 0; a < ref.length; a++) for (let b = a + 1; b < ref.length; b++) pairs.push([ref[a], ref[b]]);
-  const base = (await meilleur(tri)) || { t: null, v: 0, s2: 0, s3: 0 };
   log(`invocation : reference ${base.t ? noms(base.t) : 'aucune'} (3 etoiles ${pct(base.s3)} %, ${ref.length} cartes, ${tri.length} trios)`);
   const vu = new Map();
   const valeur = async id => {
