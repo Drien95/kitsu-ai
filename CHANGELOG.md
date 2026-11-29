@@ -4,6 +4,12 @@ Les versions les plus récentes en premier. Les versions 1.x à 3.x sont résum�
 
 ---
 
+## 5.71.2
+
+- Script, synchro avec le PC : la sauvegarde, l'état du jeu (`/jeu`) et le plan (`/plan`) ne s'arrêtaient plus seulement quand le PC ne répondait pas, mais aussi quand son moteur de combat n'avait pas la même version que le jeu ou qu'un ping de 1,5 s se perdait (PC chargé). Le plan d'invocation finissait alors par expirer et le guide disait « bannière pas encore mesurée » alors que la mesure existait. Maintenant : synchro dès que le serveur répond (ping 3 s, un ping perdu ne coupe qu'au bout de 3 min) ; seul le conseil de combat exige le même moteur.
+- Plan d'invocation gardé 24 h dans le script (avant : 6 h).
+- Si le script ne joint pas le PC, le guide des bannières le dit au lieu de « pas encore mesurée ».
+
 ## 5.71.1
 
 - Équipe idéale (Tour) : toutes les montées (tri, échanges, finale) passent par le journal, avec la même clé que la course (trio | graine) : un calcul relancé ne rejoue rien de déjà joué.
