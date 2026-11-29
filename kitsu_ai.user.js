@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KitsuAI - conseiller de combat, d'equipe et de tirage
 // @namespace    kitsu-ai
-// @version      5.70.0
+// @version      5.70.1
 // @description  Conseiller en direct pour kitsu.games (lecture seule, ne clique rien, desactive en arene)
 // @match        https://kitsu.games/*
 // @match        https://*.kitsu.games/*
@@ -45,7 +45,7 @@
       //   Alt+K                      replie / deplie le dock (deplacable a la souris par sa barre)
 
       (() => {
-        if (window.KitsuAI && window.KitsuAI.__v === '5.70.0') return;
+        if (window.KitsuAI && window.KitsuAI.__v === '5.70.1') return;
         try { window.KitsuAI?.stop?.(); } catch {}
         const B = window.BattleCore;
         const COST = { basic: 10, skill: 25, ult: 20, rest: -45 };
@@ -338,8 +338,10 @@
             const bans = (G.BANNERS || []).filter(b => b.until && b.until > now && (b.opens || b.from || 0) <= now).map(b => ({ serie: b.series, fin: b.until, pity: `${S.pity?.[b.series] || 0}/${(() => { try { return G.pityMax ? G.pityMax(b) : 50; } catch { return 50; } })()}` }));
             let invoc = null; try { invoc = invocEtat(S, now); } catch {}
             await localAsk('/jeu', { energie: en, guilde: gd ? { boss: gd.boss?.left || 0, raid: gd.pain?.left || 0 } : null, evenements: evs, bannieres: bans, invoc }, 3000);
-            // Plan d'XP du PC (5.21) : tous les modes (Campagne, Tour, Raid, Arene en prive). Relu toutes les 10 min.
-            if (Date.now() - (lsGet('kitsu_ai_planxp', null)?.t || 0) > 10 * 60000) { const p = await localAsk('/plan', null, 4000); if (p && !p.err) lsSet('kitsu_ai_planxp', { t: Date.now(), cible: p.cible || null, suite: Array.isArray(p.suite) ? p.suite : [], marche: Array.isArray(p.marche) ? p.marche : [], garder: p.garder && Array.isArray(p.garder.ids) ? p.garder : null, invocation: p.invocation?.mesure ? p.invocation : null }); }
+            // Plan d'XP du PC (5.21) : tous les modes (Campagne, Tour, Raid, Arene en prive). Relu toutes les 10 min,
+            // chaque minute sur l'ecran des bannieres (5.70.1 : une mesure toute fraiche du launcher est vue tout de suite).
+            const pxT = lsGet('kitsu_ai_planxp', null)?.t || 0, surBan = /^#(invocation|boosters|lr)(\/|$)/.test(location.hash);
+            if (Date.now() - pxT > (surBan ? 50000 : 10 * 60000)) { const p = await localAsk('/plan', null, 4000); if (p && !p.err) lsSet('kitsu_ai_planxp', { t: Date.now(), cible: p.cible || null, suite: Array.isArray(p.suite) ? p.suite : [], marche: Array.isArray(p.marche) ? p.marche : [], garder: p.garder && Array.isArray(p.garder.ids) ? p.garder : null, invocation: p.invocation?.mesure ? p.invocation : null }); }
           } catch (e) { health.err('synchro PC : ' + e.message); }
         };
         setTimeout(() => { localPing().then(localSync); setInterval(() => localPing().then(localSync), 60000); }, 5000);
@@ -744,7 +746,7 @@
         };
         const evScrolls = S => { const sc = S.ev?.sc || {}; return { n: (sc.s || 0) + (sc.m || 0) + (sc.l || 0), xp: (sc.s || 0) * 500 + (sc.m || 0) * 2500 + (sc.l || 0) * 10000, sc }; };
         const KitsuAI = {
-          __v: '5.70.0',
+          __v: '5.70.1',
           W: (() => { const d = { norm: W_NORM, boss: W_BOSS, nm: W_NM, tower: W_TOWER }, w = lsGet(LS.w, null); if (!w) return d; for (const k of Object.keys(d)) if (w[k]?.length === NF) d[k] = w[k]; return d; })(),
           _train: null,
 
@@ -1304,8 +1306,8 @@
               if (!surInv && !aller) return null;
               const pi = planInv(), pk = packsNow(S), multis = Math.max(0, +S.multis || 0), gold = Math.max(0, Math.round(+S.gold || 0));
               const lrTxt = gold > 0 ? ` · ticket LR (${gold}) : quand tu veux${pi?.utilesLR?.length ? `, ${pi.utilesLR.length} LR utiles sur ~110` : ''}` : '';
-              if (!pi?.mesure || !pi.choix) return surInv ? mark(null, `banniere pas encore mesuree avec tes cartes : lance « Mesurer les bannieres » dans le launcher (Cartes et conseils). En attendant : x10 seulement, jamais x1 ni x5 (pas de pity)`, 'inv-mesure') : null;
-              const ch = pi.choix, nomB = `${ch.souvenir ? 'Souvenirs ' : ''}${ch.serie}`, pourquoi = ch.utile && ch.carte ? ` (${ch.carte.nom} ${ch.carte.rarete} : ${ch.carte.gain > 0 ? '+' : ''}${ch.carte.gain} pts de 3 etoiles pour toi)` : ' (aucune carte ne t\'aide vraiment, mais c\'est la meilleure)';
+              if (!pi?.mesure || !pi.choix) return surInv ? mark(null, `banniere pas encore mesuree avec tes cartes : lance « Mesurer les bannieres » dans le launcher, page Progresser (bloc Plan d'invocation) ; si tu viens de le faire, le conseil arrive en moins d'une minute. En attendant : x10 seulement, jamais x1 ni x5 (pas de pity)`, 'inv-mesure') : null;
+              const ch = pi.choix, nomB = `${ch.souvenir ? 'Souvenirs ' : ''}${ch.serie}`, pourquoi = ch.utile && ch.carte ? ` (${ch.carte.nom} ${ch.carte.rarete} : ${ch.carte.gain > 0 ? '+' : ''}${ch.carte.gain} pts de 3 etoiles pour toi${ch.carte.gain < 3 ? ', sous l\'ecart de mesure de 3 pts : les bannieres se valent presque' : ''})` : ' (aucune carte ne t\'aide vraiment, mais c\'est la meilleure)';
               const offerte = multis > 0, tickets = pk.v >= 10, gemmes = pi.gemmes === 'tirer' && (+S.ki || 0) >= 50;
               if (!offerte && !tickets && !gemmes) return surInv ? mark(null, `rien a invoquer maintenant : ${pi.gemmesTxt || 'garde tes gemmes'}${pk.v ? ` · tickets ${pk.v}/10, x10 a 10` : ''}${lrTxt}`, 'inv-rien') : null;
               const etape = offerte ? '1/4 : multi-invocation x10 offerte' : tickets ? `2/4 : tickets d'invocation x10 (${pk.v} a ${pk.v - 10})` : '3/4 : gemmes x10';
