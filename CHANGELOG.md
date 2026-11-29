@@ -4,6 +4,14 @@ Les versions les plus récentes en premier. Les versions 1.x à 3.x sont résum�
 
 ---
 
+## 5.71.0
+
+- Nouveau calcul « Équipe idéale (toutes les cartes du jeu) » (`moteur/ideale.mjs`, action `ideale` du launcher) : meilleurs trios parmi TOUTES les cartes du jeu (MR, LR-X, LR, UR-X, UR, même celles que tu n'as pas), dans la limite de puissance du palier choisi (2 par défaut), avec l'Éveil du compte de ce palier. Sert à savoir quoi viser : bannière, Souvenirs, marché, ticket LR, LR à éveiller ou à garder.
+- Tour de l'infini (mode par défaut) : 1. tri des cartes (chaque carte seule, puis dans 6 trios forts, 2 passes) ; 2. la course de la Tour existante (`lib/tour.mjs`, journal `cache/tour-ideale-*.jsonl`) sur les ~100 meilleures cartes et les 17 MR ; 3. échanges d'une carte (chaque carte du jeu essayée à chaque place des 20 meilleurs, jusqu'à ce que plus rien ne gagne) ; 4. finale à 30 montées, étages où la montée s'arrête, choix des collectifs.
+- Campagne Cauchemar N/D/E en option (`--mode cauchemar`) : mêmes étapes, course par paquets de combats (12, 36, 120, 600), vérification sur tous les combats N/D/E.
+- Vitesse mesurée pendant le calcul et durée restante de l'étape affichées ; reprise à l'étape suivante si le calcul est arrêté (`resultats/ideale-<mode>-pN.etat.json`). Cartes manquantes jouées au niveau 99 et à 0 étoile.
+- Page Progresser : bloc « Équipe idéale » (mode, palier, étapes, suivi, 10 meilleurs trios, ce que tu as, comment obtenir chaque carte manquante). `/api/ideale` lit les résultats ; `/api/etat` donne l'action du calcul en cours.
+
 ## 5.70.3
 
 - Onglet Tirage du script : affiche la mesure du PC (« Mesurer les bannières », 120 combats, cartes au 99) avec la meilleure carte de chaque bannière, la pity et le verdict sur les gemmes. L'ancienne simulation du navigateur (1 combat, carte au niveau 22, « +0 » partout) ne sert plus que sans moteur du PC.

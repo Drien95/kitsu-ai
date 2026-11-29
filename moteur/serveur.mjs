@@ -331,6 +331,8 @@ const ACTIONS = {
   // 5.63 : MR des Souvenirs (7 jours apres une Transcendance) mesurees au palier vise (1 par defaut : apres ta 1re Transcendance).
   // 5.70 : quelle banniere ouvrir (normales et Souvenirs) et valeur d'un ticket LR, avec les cartes que tu possedes.
   invocation: { nom: 'Bannieres : quoi invoquer', cmd: ['conseils.mjs'], opts: () => ['--parties', 'invocation'] },
+  // 5.71 : equipe ideale parmi TOUTES les cartes du jeu (Tour d'abord, Campagne Cauchemar en option), au palier choisi.
+  ideale: { nom: 'Equipe ideale (toutes les cartes du jeu)', cmd: ['ideale.mjs'], opts: o => ['--mode', o.mode === 'cauchemar' ? 'cauchemar' : 'tour', '--transcendance', String(Number.isInteger(+o.palier) && +o.palier >= 0 ? +o.palier : 2), '--raretes', String(o.raretes || 'MR,LR-X,LR,UR-X,UR').replace(/[^A-Z,-]/g, ''), ...(o.recommencer ? ['--recommencer'] : [])] },
   souvenirs: { nom: 'Souvenirs : MR a viser', cmd: ['conseils.mjs'], opts: o => ['--parties', 'souvenirs', '--transcendance', String(Number.isInteger(+o.palier) && +o.palier >= 0 ? +o.palier : 1)] },
 };
 // Chaine complete : moteur a jour, entrainement de l'IA, puis analyse complete avec les nouveaux reglages.
@@ -356,7 +358,7 @@ function lancerEtape(action, o = {}, apres = null, chaine = null) {
   const A = ACTIONS[action]; if (!A) throw new Error('action inconnue');
   if (A.admin && !PARTAGE.identite().admin) throw new Error('reserve au PC validateur');
   const fils = Math.max(1, NCPU - Math.max(1, reglages().filsReserves)); // des fils restent libres pour le conseil en combat
-  const args = [...A.cmd, ...(A.opts ? A.opts(o) : []), ...(['tout', 'mode', 'entrainer', 'imitation', 'equipes', 'conseils', 'souvenirs', 'invocation', 'tour', 'cauchemar3', 'tourExact', 'comparerIA'].includes(action) ? ['--fils', String(fils)] : [])];
+  const args = [...A.cmd, ...(A.opts ? A.opts(o) : []), ...(['tout', 'mode', 'entrainer', 'imitation', 'equipes', 'conseils', 'souvenirs', 'invocation', 'ideale', 'tour', 'cauchemar3', 'tourExact', 'comparerIA'].includes(action) ? ['--fils', String(fils)] : [])];
   const p = spawn(process.execPath, args, { cwd: here, env: { ...process.env, KITSU_MOTEUR: here } });
   // Priorite « inactive » pour tout calcul (prive compris) : YouTube, le jeu et le conseil en combat passent devant, sans perte quand le PC est libre.
   try { os.setPriority(p.pid, os.constants.priority.PRIORITY_LOW); } catch {}
@@ -404,7 +406,7 @@ function etat() {
     conseil: { n: nConseil, dernier: lastConseil }, port: PORT,
     sauvegarde: sv ? { t: sv.t, script: sv.script, cartes: own.length, lr: own.filter(i => CH[i]?.r === 'M').length, ur: own.filter(i => CH[i]?.r === 'L').length, ssr: own.filter(i => CH[i]?.r === 'E').length, equipe: (sv.team || []).map(i => CH[i]?.n), guilde: sv.guild?.boss ? `${sv.guild.boss.name} niv ${sv.guild.boss.lv}` : null, compte: sv.acct?.lv } : null,
     poids: pw ? { t: pw.t, gains: pw.gains } : null,
-    job: job ? { id: job.id, nom: job.nom, args: job.args, debut: job.debut, fin: job.fin, code: job.code, pause: !!job.pause, lignes: job.lignes.slice(-400), chaine: job.chaine ? { etapes: job.chaine.etapes, i: job.chaine.i } : null } : null,
+    job: job ? { id: job.id, action: job.action, nom: job.nom, args: job.args, debut: job.debut, fin: job.fin, code: job.code, pause: !!job.pause, lignes: job.lignes.slice(-400), chaine: job.chaine ? { etapes: job.chaine.etapes, i: job.chaine.i } : null } : null,
     script: scriptInfo(), appVersion: process.env.KITSU_APP_VERSION || null, reglages: reglages(), alertes: alertes.slice(-20), calculConseille: calculConseille(), patchs: (readJc(D('data', 'patchs.json')) || []).slice(0, 10), jeu, sauvegardeAuto: sv?.auto || false,
     historique: history, resultats: res.slice(0, 40), journal: logs.slice(-60),
     dernier: readJc(D('resultats', 'dernier.json')),
@@ -481,6 +483,8 @@ http.createServer(async (req, res) => {
       // 5.63 : guide d'un palier de Transcendance (resultats deja calcules, sans simulation).
       // 5.69 : cartes a garder a la prochaine Transcendance (calcul Campagne et Tour du palier suivant, sans simulation).
       if (u.pathname === '/api/garder') return send(res, 200, garderCalcule());
+      // 5.71 : equipe ideale (toutes les cartes du jeu) : resultats par mode et par palier, et l'etape en cours d'un calcul arrete.
+      if (u.pathname === '/api/ideale') { const r = {}; for (const m of ['tour', 'cauchemar']) for (let n = 0; n <= 9; n++) { const x = readJc(D('resultats', `ideale-${m}-p${n}.json`)), e = readJc(D('resultats', `ideale-${m}-p${n}.etat.json`)); if (x || e) (r[m] ??= {})[n] = { resultat: x || null, etape: e?.etape ?? null }; } return send(res, 200, r); }
       if (u.pathname === '/api/guide') { const S = readJc(D('data', 'sauvegarde.json')); if (!S?.owned) return send(res, 404, { err: 'aucune sauvegarde' });
         let prive = null; if (EXT?.planPrive) { try { prive = await EXT.planPrive({ D, readJ: readJc, S }); } catch {} }
         const reel = Number.isInteger(S?.rb?.n) && S.rb.n > 0 ? S.rb.n : 0, n = u.searchParams.get('palier'), p = n == null || n === '' ? reel : Math.max(0, Math.min(20, Math.round(+n) || 0));
