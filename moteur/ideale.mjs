@@ -114,13 +114,26 @@ if (MODE === 'tour') {
   const suivi = (force = false) => { const s = (Date.now() - t0) / 1000; if (!force && (s < 120 || Date.now() - dl < 60000)) return; dl = Date.now(); const v = montees / Math.max(1, s);
     log(`vitesse mesuree ${v.toFixed(1)} montees/s (${pool.n} fils) : ${montees} montees sur ${prevues} prevues pour l'etape, reste environ ${Math.ceil(Math.max(0, prevues - montees) / Math.max(0.01, v) / 60)} min pour cette etape`); };
   // Montees par lots (le suivi de la vitesse passe entre deux lots) ; resultat : etages atteints par graine.
-  const monter = async (trios, seeds, size = 16) => { const r = []; const LOT = Math.max(200, pool.n * 40);
-    for (let i = 0; i < trios.length; i += LOT) { const lot = trios.slice(i, i + LOT); r.push(...await TT.climb(lot.map(t => mkT(t)), seeds, size)); montees += lot.length * seeds.length; suivi(); }
+  // 5.71.1 : chaque montee passe par le journal (meme cle que la course : trio | graine), deja jouee = reprise sans calcul.
+  const monter = async (trios, seeds, size = 16) => { const r = trios.map(() => new Array(seeds.length)), LOT = Math.max(200, pool.n * 40);
+    for (let k = 0; k < seeds.length; k++) {
+      const manque = []; trios.forEach((t, i) => { const v = J.get(h53(cles(t) + '|' + seeds[k])); if (v != null) r[i][k] = +v; else manque.push(i); });
+      montees += trios.length - manque.length;
+      for (let a = 0; a < manque.length; a += LOT) { const lot = manque.slice(a, a + LOT), res = await TT.climb(lot.map(i => mkT(trios[i])), [seeds[k]], size);
+        lot.forEach((i, j) => { r[i][k] = res[j][0]; J.set(h53(cles(trios[i]) + '|' + seeds[k]), String(res[j][0])); }); montees += lot.length; J.flush(); suivi(); }
+    }
     return r; };
   const moy = fl => fl.reduce((a, b) => a + b, 0) / fl.length;
   const depart = (() => { const tw = readJ(D('resultats', `tour-p${palier}.json`)) || readJ(D('resultats', 'tour.json')); return [...(tw?.trios || []).map(x => x.ids), ...(tw?.classement || []).slice(0, 6).map(x => x.ids)].filter(t => t?.length === 3 && t.every(id => CARTES.includes(id))).slice(0, 6); })();
   const reste = () => { montees = 0; prevues = 0; };
 
+  // Journal des montees (5.71.1 : toutes les etapes, pas seulement la course) : une montee deja jouee (meme trio, meme graine,
+  // memes cartes, meme code de combat et meme IA) n'est jamais rejouee, meme apres une mise a jour ou un nouveau calcul.
+  const SIM = makeSim(G, B), sigG = signatureCombat(G, B, SIM, W), wKey = h53(JSON.stringify(W)), sigCarte = makeSigCarte(G, B);
+  const sigT = h53(String(G.setupTower) + '#' + [1, 10, 37, 100, 150, 250, 400].map(fl => { try { return JSON.stringify(B.enemies(G.setupTower(fl, mkT([CARTES[0]]), 7).st).map(e => [e.id, e.lv, e.atk, e.def, e.maxHp, e.spd, e.boss ? 1 : 0])); } catch { return fl; } }).join('|'));
+  const FJ = D('cache', `tour-ideale-${sigG}-${sigT}-${wKey}.jsonl`), J = ouvrirJournal(FJ); nettoyerAnciens(D('cache'), 'tour-ideale-', FJ);
+  const CLEC = new Map(), cleCarte = id => { let k = CLEC.get(id); if (!k) CLEC.set(id, k = cleCarteTour(mkT([id])[0], sigCarte)); return k; };
+  const cles = t => t.map(cleCarte).sort().join(',');
   // ---------- 1. tri des cartes ----------
   if (E.etape < 1) {
     // Chaque carte seule (la Tour accepte 1 carte) : 2 montees.
@@ -148,11 +161,6 @@ if (MODE === 'tour') {
     E.etape = 1; garderEtat(); log(`tri fini : ${E.gardees.length} cartes gardees (meilleures en trio : ${tri.slice(0, 8).map(nom).join(', ')})`);
   }
   // ---------- 2. course (celle de ta Tour : lib/tour.mjs course, avec son journal) ----------
-  const SIM = makeSim(G, B), sigG = signatureCombat(G, B, SIM, W), wKey = h53(JSON.stringify(W)), sigCarte = makeSigCarte(G, B);
-  const sigT = h53(String(G.setupTower) + '#' + [1, 10, 37, 100, 150, 250, 400].map(fl => { try { return JSON.stringify(B.enemies(G.setupTower(fl, mkT([CARTES[0]]), 7).st).map(e => [e.id, e.lv, e.atk, e.def, e.maxHp, e.spd, e.boss ? 1 : 0])); } catch { return fl; } }).join('|'));
-  const FJ = D('cache', `tour-ideale-${sigG}-${sigT}-${wKey}.jsonl`), J = ouvrirJournal(FJ); nettoyerAnciens(D('cache'), 'tour-ideale-', FJ);
-  const CLEC = new Map(), cleCarte = id => { let k = CLEC.get(id); if (!k) CLEC.set(id, k = cleCarteTour(mkT([id])[0], sigCarte)); return k; };
-  const cles = t => t.map(cleCarte).sort().join(',');
   if (E.etape < 2) {
     const g = E.gardees, trios = [];
     for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) for (let k = j + 1; k < g.length; k++) { const t = [g[i], g[j], g[k]]; if (valide(t)) trios.push(t); }
@@ -162,13 +170,14 @@ if (MODE === 'tour') {
       if (x.debut) log(`manche ${x.r} : ${x.aFaire} montees a simuler, ${x.reprises} reprises du journal`);
       else if (x.fin) log(`manche ${x.r} : ${x.avant} -> ${x.apres} trios en course (${Math.round(x.vitesse)} montees/s mesurees)`);
       else if (Date.now() - dl2 > 60000 && Date.now() - t1 > 120000) { dl2 = Date.now(); log(`  manche ${x.r} : ${x.fait} / ${x.total} montees, vitesse mesuree ${Math.round(x.vitesse)} montees/s, reste environ ${Math.ceil((x.total - x.fait) / Math.max(0.01, x.vitesse) / 60)} min pour cette manche`); } } });
-    E.course = C.classement.slice(0, 60).map(x => x.t); E.entonnoir = C.entonnoir; E.etape = 2; garderEtat(); J.flush();
-    log(`course finie : meilleur ${noms(E.course[0])}`);
+    const court = x => ({ t: x.t, moy: +x.moy.toFixed(2), n: x.n });
+    E.course = C.classement.slice(0, 200).map(court); E.large = C.ecartes.slice(0, 1500).map(court); E.entonnoir = C.entonnoir; E.etape = 2; garderEtat(); J.flush();
+    log(`course finie : meilleur ${noms(E.course[0].t)}`);
   }
   // ---------- 3. echanges d'une carte ----------
   if (E.etape < 3) {
     const S1 = range(TEST ? 2 : 4, 201), S2 = range(TEST ? 3 : 12, 201);
-    let top = E.course.slice(0, 20), vus = new Set(top.map(cle)), notes = new Map();
+    let top = E.course.slice(0, 20).map(x => Array.isArray(x) ? x : x.t), vus = new Set(top.map(cle)), notes = new Map();
     const noteSur = async (trios, seeds) => (await monter(trios, seeds, 4)).map(moy);
     reste(); prevues = top.length * S2.length; (await noteSur(top, S2)).forEach((v, i) => notes.set(cle(top[i]), v));
     for (let tour = 1; tour <= 4; tour++) {
@@ -204,6 +213,10 @@ if (MODE === 'tour') {
   const out = { date: new Date().toISOString(), version, mode: 'tour', palier, plafond: LIM.actif ? LIM.plafond : null, eveilCompte: EV.aw || 0, raretes: RAR, cartes: CARTES.length, montees: TIR,
     duree: Math.round((Date.now() - t0) / 1000), cartesGardees: E.gardees.length, entonnoir: E.entonnoir, triCartes: E.triCartes, cartesSeules: E.cartesSeules, meilleurs,
     tonTrio: refL ? { ...ligne(refL), vsToi: 0 } : null, murs: TT.murs(meil[0]), collectifs: coll,
+    // 5.71.1 : memes champs que tour.json, pour le departage avec le conseil exact (prive : tour-exact.mjs --depuis ideale).
+    methode: 'course', niveaux: '99', trios: meilleurs, equipeActuelle: refL ? ligne(refL) : null,
+    classement: (E.course || []).filter(x => !Array.isArray(x)).map(x => ({ ids: x.t, etageMoyen: x.moy, montees: x.n })),
+    classementLarge: (E.large || []).map(x => ({ ids: x.t, etageMoyen: x.moy, montees: x.n })),
     cartesFrequentes: [...compte].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([id, n]) => ({ id, nom: nom(id), fois: n, aToi: own(id) })), test: TEST || undefined };
   ecrire(FICHIER, out); try { unlinkSync(ETAT); } catch {}
   log(`== equipe ideale Tour, palier ${palier} (${out.plafond ?? 'sans limite'} points) ==`);

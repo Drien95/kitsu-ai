@@ -1141,7 +1141,7 @@ async function refresh() {
   refreshT = Date.now();
   try { E = await api('/api/etat'); } catch (e) { hp('chipSrv').innerHTML = '<span class="dot bad"></span>Serveur injoignable'; return; }
   const run = E.job && !E.job.fin, maj = E.moteurDisque && E.moteurDisque !== E.moteur; majRepos();
-  if ($('idlBox')) { if (E.job?.action === 'ideale' && E.job.fin && IDL.fin !== E.job.id) { IDL.fin = E.job.id; idlCharger(true); } else if (E.job?.action === 'ideale') idlRender(); } // 5.71
+  if ($('idlBox')) { const ia = ['ideale', 'tourExactIdeale'].includes(E.job?.action); if (ia && E.job.fin && IDL.fin !== E.job.id) { IDL.fin = E.job.id; idlCharger(true); } else if (ia) idlRender(); } // 5.71
   hp('chipSrv').innerHTML = `<span class="dot ${maj ? 'warn' : ''}"></span>${E.fils} fils`; $('chipSrv').title = 'Serveur local actif sur 127.0.0.1:' + E.port;
   $('chipVer').textContent = 'v' + (E.appVersion || E.script?.version || '-');
   // etapes de « Mettre a jour l'IA »
@@ -1734,6 +1734,13 @@ function idlRender() {
       ${R.meilleurs.map((x, i) => `<tr><td>${i + 1}</td><td>${x.cartes.map(c).join('')}<div class="muted" style="font-size:11px">${x.cartes.map(y => y.cout).join(' + ')} = ${x.cout} pts</div></td><td class="n">${val(x)}</td><td class="n">${tour ? x.p10 : nbFr(x.deuxEtoiles) + ' %'}</td>${tour ? `<td class="n">${x.max}</td>` : ''}<td class="n ${x.vsToi > 0 ? 'okc' : ''}">${x.vsToi == null ? '-' : (x.vsToi > 0 ? '+' : '') + nbFr(x.vsToi)}</td><td style="font-size:12px">${x.cartes.filter(y => !y.aToi).map(y => `<b>${esc(y.nom)}</b> : ${esc(y.sources.join(' ou ') || '?')}`).join('<br>') || '<span class="okc">tu as tout</span>'}</td></tr>`).join('')}</table>
       ${tour && (R.murs?.length || R.collectifs?.length) ? `<div class="grid g2" style="margin-top:10px"><div class="tile"><div class="k">Où le trio n°1 s’arrête</div>${(R.murs || []).slice(0, 3).map(m => `<div class="s">étage ${m.etage} : ${m.part} % des montées${m.ennemis?.length ? ' (' + esc(m.ennemis.join(', ')) + ')' : ''}</div>`).join('')}</div><div class="tile"><div class="k">Collectifs du trio n°1</div>${(R.collectifs || []).map(l => `<div class="s">${esc(l.carte)} : ${l.utile ? esc(l.conseil.join(', ')) : 'garder ceux du jeu (écart pas net)'}</div>`).join('') || '<div class="s">rien à changer</div>'}</div></div>` : ''}
       ${R.cartesFrequentes?.length ? `<p class="muted" style="font-size:12px;margin:10px 0 0">Cartes qui reviennent le plus dans les ${R.meilleurs.length} meilleurs : ${R.cartesFrequentes.map(x => `${esc(x.nom)} (${x.fois})${x.aToi ? ' ✓' : ''}`).join(', ')}</p>` : ''}`;
+  }
+  // 5.71.1 : departage avec tes coups (conseil exact de l'extension locale), lance par toi apres le calcul public.
+  const X = IDL.j?.exact?.[IDL.pal], runX = E?.job && !E.job.fin && E.job.action === 'tourExactIdeale';
+  if (tour && IDL.j?.exactDispo && R?.meilleurs?.length) {
+    h += `<div class="sp"></div><div class="tile"><div class="k">Avec tes coups (conseil exact)</div><div class="s">Les étages ci-dessus sont joués avec la règle apprise (rapide). Le départage rejoue les meilleurs trios coup par coup avec ton conseil exact, comme en jeu : crible, puis 120, 12 et une finale de 3 trios en 4 tours.</div>
+      ${X?.finale?.length ? `<table style="margin-top:8px"><tr><th>#</th><th>Trio</th><th class="n">Étage moyen</th><th class="n">Min</th><th class="n">Max</th><th class="n">Règle apprise</th></tr>${X.finale.map((x, i) => `<tr><td>${i + 1}</td><td>${x.ids.map(id => pf(id)).join('')} ${esc((x.equipe || []).join(' / '))}</td><td class="n"><b>${nbFr(x.etageMoyen)}</b> ± ${nbFr(x.marge)}</td><td class="n">${x.min}</td><td class="n">${x.max}</td><td class="n muted">${x.regleApprise ?? '-'}</td></tr>`).join('')}</table><div class="s">Départagé le ${new Date(X.date).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}${X.base && X.base !== R.date ? ' · <b class="badc">calculé sur un ancien résultat : relance-le</b>' : ''}</div>` : ''}
+      <div style="margin-top:10px">${runX ? '<span class="muted">Départage en cours…</span>' : `<button data-act="tourExactIdeale" onclick="api('/api/lancer', { method: 'POST', body: JSON.stringify({ action: 'tourExactIdeale', options: { palier: IDL.pal } }) }).then(() => { lastLog = -1; toast('Lancé'); refresh(); }).catch(e => alert(e.message))">${X ? 'Refaire le départage avec tes coups' : 'Départager avec tes coups'}</button>`}</div></div>`;
   }
   box.innerHTML = h;
 }

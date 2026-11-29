@@ -4,6 +4,12 @@ Les versions les plus récentes en premier. Les versions 1.x à 3.x sont résum�
 
 ---
 
+## 5.71.1
+
+- Équipe idéale (Tour) : toutes les montées (tri, échanges, finale) passent par le journal, avec la même clé que la course (trio | graine) : un calcul relancé ne rejoue rien de déjà joué.
+- Le résultat `ideale-tour-pN.json` contient aussi les champs de `tour.json` (`methode`, `niveaux`, `trios`, `classement` 200 premiers, `classementLarge` 1 500 suivants, `equipeActuelle`) : un départage peut repartir de ce classement.
+- Bloc Équipe idéale : si l'extension locale propose le départage avec le conseil exact (action `tourExactIdeale`), bouton « Départager avec tes coups » et tableau de sa finale. `/api/ideale` donne `exactDispo` et les résultats `tour-exact-ideale`.
+
 ## 5.71.0
 
 - Nouveau calcul « Équipe idéale (toutes les cartes du jeu) » (`moteur/ideale.mjs`, action `ideale` du launcher) : meilleurs trios parmi TOUTES les cartes du jeu (MR, LR-X, LR, UR-X, UR, même celles que tu n'as pas), dans la limite de puissance du palier choisi (2 par défaut), avec l'Éveil du compte de ce palier. Sert à savoir quoi viser : bannière, Souvenirs, marché, ticket LR, LR à éveiller ou à garder.
