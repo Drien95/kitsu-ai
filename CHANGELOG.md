@@ -4,6 +4,13 @@ Les versions les plus récentes en premier. Les versions 1.x à 3.x sont résum�
 
 ---
 
+## 5.70.3
+
+- Onglet Tirage du script : affiche la mesure du PC (« Mesurer les bannières », 120 combats, cartes au 99) avec la meilleure carte de chaque bannière, la pity et le verdict sur les gemmes. L'ancienne simulation du navigateur (1 combat, carte au niveau 22, « +0 » partout) ne sert plus que sans moteur du PC.
+- Objectif de gemmes en haut du dock : suit le plan d'invocation. Il ne dit plus « atteint : invoque ! » quand le plan dit de garder les gemmes ; il n'apparaît que si le plan conseille d'aller jusqu'à la pity.
+- `/plan` envoie au script les 6 premières bannières mesurées, la date et le palier de la mesure.
+- Sélecteurs vérifiés dans le jeu (W-nys6m9) : `data-claim-album` (albums 1.0) remplacé par `data-cv-claim`, `play-card` (ancien menu Jouer) par les onglets `data-hub-tab`.
+
 ## 5.70.2
 
 - Guide des bannières : sur l'écran de révélation (cartes de dos, « Tout révéler »), le guide encadre « Tout révéler » au lieu de rester sur le texte de la bannière.

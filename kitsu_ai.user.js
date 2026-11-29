@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KitsuAI - conseiller de combat, d'equipe et de tirage
 // @namespace    kitsu-ai
-// @version      5.70.2
+// @version      5.70.3
 // @description  Conseiller en direct pour kitsu.games (lecture seule, ne clique rien, desactive en arene)
 // @match        https://kitsu.games/*
 // @match        https://*.kitsu.games/*
@@ -45,7 +45,7 @@
       //   Alt+K                      replie / deplie le dock (deplacable a la souris par sa barre)
 
       (() => {
-        if (window.KitsuAI && window.KitsuAI.__v === '5.70.2') return;
+        if (window.KitsuAI && window.KitsuAI.__v === '5.70.3') return;
         try { window.KitsuAI?.stop?.(); } catch {}
         const B = window.BattleCore;
         const COST = { basic: 10, skill: 25, ult: 20, rest: -45 };
@@ -665,7 +665,7 @@
           return out;
         };
         // Selecteurs dont le guide depend : verifies dans le code du jeu a chaque nouvelle version.
-        const SELECTORS = ['data-result-next', 'data-result-close', 'data-unslot', 'data-pick', 'data-en-refill', 'data-ds-buy', 'data-qclaim-all', 'data-qclaim', 'data-qtab', 'data-qpage', 'data-claim-streak', 'data-pass-claim', 'data-evp-diff', 'data-evp-go', 'data-evp-feat', 'data-salle-fight', 'data-ev-buy', 'data-ev-use', 'data-ev-size', 'data-sbc-open', 'data-sbc-auto', 'data-sbc-ok', 'data-ev-bells', 'data-goto', 'data-arc-mode', 'data-arc-nm', 'data-fight', 'data-world', 'data-back-worlds', 'data-open', 'data-act', 'data-unit', 'data-dl-skip', 'data-skip-dlg', 'data-close-prep', 'data-gtab', 'data-gw', 'data-pain', 'data-tw', 'data-claim-album', 'data-qpage', 'data-yes', 'data-ev-fight', 'data-sc-use', 'data-sc-size', 'data-sc-q', 'data-reopen', 'data-close-op', 'data-stab', 'navShop', 'play-card'];
+        const SELECTORS = ['data-result-next', 'data-result-close', 'data-unslot', 'data-pick', 'data-en-refill', 'data-ds-buy', 'data-qclaim-all', 'data-qclaim', 'data-qtab', 'data-qpage', 'data-claim-streak', 'data-pass-claim', 'data-evp-diff', 'data-evp-go', 'data-evp-feat', 'data-salle-fight', 'data-ev-buy', 'data-ev-use', 'data-ev-size', 'data-sbc-open', 'data-sbc-auto', 'data-sbc-ok', 'data-ev-bells', 'data-goto', 'data-arc-mode', 'data-arc-nm', 'data-fight', 'data-world', 'data-back-worlds', 'data-open', 'data-act', 'data-unit', 'data-dl-skip', 'data-skip-dlg', 'data-close-prep', 'data-gtab', 'data-gw', 'data-pain', 'data-tw', 'data-cv-claim', 'data-qpage', 'data-yes', 'data-ev-fight', 'data-sc-use', 'data-sc-size', 'data-sc-q', 'data-reopen', 'data-close-op', 'data-stab', 'navShop', 'data-hub-tab'];
         // 5.62 : seulement les trios que la limite de puissance accepte.
         const trios = (ids, S = save()) => { const t = [], cap = powCap(S); for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) for (let k = j + 1; k < ids.length; k++) { const x = [ids[i], ids[j], ids[k]]; if (powOk(x, S, cap)) t.push(x); } return t; };
 
@@ -746,7 +746,7 @@
         };
         const evScrolls = S => { const sc = S.ev?.sc || {}; return { n: (sc.s || 0) + (sc.m || 0) + (sc.l || 0), xp: (sc.s || 0) * 500 + (sc.m || 0) * 2500 + (sc.l || 0) * 10000, sc }; };
         const KitsuAI = {
-          __v: '5.70.2',
+          __v: '5.70.3',
           W: (() => { const d = { norm: W_NORM, boss: W_BOSS, nm: W_NM, tower: W_TOWER }, w = lsGet(LS.w, null); if (!w) return d; for (const k of Object.keys(d)) if (w[k]?.length === NF) d[k] = w[k]; return d; })(),
           _train: null,
 
@@ -1016,14 +1016,20 @@
             if (Date.now() - (this._goalT || 0) < 5000 && document.getElementById('kitsuGoal')) return; this._goalT = Date.now();
             let bar = document.getElementById('kitsuGoal');
             if (!bar) { bar = document.createElement('div'); bar.id = 'kitsuGoal'; bar.style.cssText = 'padding:6px 12px 6px 13px;border-bottom:1px solid #1c1f27;font-size:11px'; d.insertBefore(bar, d.querySelector('#kitsuDockTabs')); }
-            const S = save(), now = Date.now(), pulls = lsGet(LS.pulls, null);
-            const cands = (G.BANNERS || []).filter(b => b.until && b.until > now && b.until - now < 7 * 86400000);
-            const b = cands.find(x => x.series === pulls?.banners?.[0]?.banniere) || cands.find(x => (S.pity?.[x.series] || 0) > 0);
+            const S = save(), now = Date.now(), pi = planInv();
+            // 5.70.3 : l'objectif suit le plan d'invocation du PC (meme verdict que le guide). Sans plan : pas d'objectif.
+            if (!pi?.mesure || pi.gemmes !== 'tirer') {
+              if (!pi?.mesure) { bar.style.display = 'none'; return; }
+              bar.style.display = 'block';
+              bar.innerHTML = `<div><b style="color:#ffc24a">Gemmes</b> · ${(S.ki || 0)} · <span style="color:#2fd27a">${pi.gemmesTxt || 'garde tes gemmes'}</span></div>`;
+              accents(bar); return;
+            }
+            const b = (G.BANNERS || []).find(x => x.series === pi.choix?.serie);
             if (!b) { bar.style.display = 'none'; return; }
             bar.style.display = 'block';
             const pmax = (() => { try { return G.pityMax(b); } catch { return 50; } })(), pity = S.pity?.[b.series] || 0;
             const gems = S.ki || 0, needTotal = (pmax - pity) * GEMS_PER_PITY, missing = Math.max(0, needTotal - gems);
-            const h = (b.until - now) / 3600000;
+            const h = b.until ? (b.until - now) / 3600000 : 7 * 24;
             const goal = lsGet('kitsu_ai_goal', null);
             const g0 = goal && goal.banner === b.series && goal.until === b.until ? goal : { banner: b.series, until: b.until, start: needTotal - gems, t: now };
             if (g0 !== goal) lsSet('kitsu_ai_goal', g0);
@@ -1286,9 +1292,9 @@
             const goView = (v, txt, key) => {
               if (location.hash.split('/')[0] === '#' + v) return null;
               const cands = [...document.querySelectorAll(`a[href="#${v}"],a[data-view="${v}"]`)].filter(vis).filter(e => v !== 'social' || /social|guilde/i.test(e.innerText || ''));
-              const a = cands.find(e => e.classList.contains('play-card')) || cands.find(e => e.closest('[role="menu"],[id$="-menu"],.menu,.dropdown')) || cands.find(e => e.closest('header,nav') && (e.innerText || '').trim().length > 2) || cands.find(e => (e.innerText || '').trim().length > 2) || cands[0] || (v === 'shop' ? [document.getElementById('navShop')].find(vis) : null);
+              const a = cands.find(e => e.classList.contains('play-card') || e.dataset.hubTab) || cands.find(e => e.closest('[role="menu"],[id$="-menu"],.menu,.dropdown')) || cands.find(e => e.closest('header,nav') && (e.innerText || '').trim().length > 2) || cands.find(e => (e.innerText || '').trim().length > 2) || cands[0] || (v === 'shop' ? [document.getElementById('navShop')].find(vis) : null);
               const NAME = { missions: 'QUETES', invocation: 'BANNIERES', collection: 'COLLECTION', shop: 'Boutique (panier)', social: 'Guilde', play: 'JOUER', adventure: 'JOUER', events: 'JOUER' };
-              if (a) { const r = a.getBoundingClientRect(); if (a.classList.contains('play-card')) return mark(a, `${txt} : clique sur la carte « ${{ adventure: 'Aventure', events: 'Evenements', tour: 'Tour de l\'infini', arena: 'Arene' }[v] || v} »`, key); return mark(a, `${txt} : clique d'abord sur ${NAME[v] ? '« ' + NAME[v] + ' »' : 'le lien en surbrillance'}${r.top < 80 ? ' dans la barre du haut' : ''}`, key); }
+              if (a) { const r = a.getBoundingClientRect(); if (a.classList.contains('play-card') || a.dataset.hubTab) return mark(a, `${txt} : clique sur la carte « ${{ adventure: 'Aventure', events: 'Evenements', tour: 'Tour de l\'infini', arena: 'Arene' }[v] || v} »`, key); return mark(a, `${txt} : clique d'abord sur ${NAME[v] ? '« ' + NAME[v] + ' »' : 'le lien en surbrillance'}${r.top < 80 ? ' dans la barre du haut' : ''}`, key); }
               // Lien cache dans un menu deroulant (ex. COMMUNAUTE > Social) : on montre le bouton qui ouvre le menu.
               const hid = [...document.querySelectorAll(`a[href="#${v}"]`)].find(e => e.closest('[id$="-menu"],[role="menu"]'));
               if (hid) { const menu = hid.closest('[id$="-menu"],[role="menu"]'), tg = menu?.id ? [...document.querySelectorAll(`[aria-controls="${menu.id}"]`)].find(vis) : null; if (tg) return mark(tg, `${txt} : ouvre « ${(tg.innerText || '').trim()} », puis « ${(hid.innerText || '').trim()} »`, key + '-menu'); }
@@ -1899,7 +1905,7 @@
             // Echeances : bannieres qui se terminent (la progression vers la LR garantie est propre a chaque banniere).
             for (const b of G.BANNERS || []) {
               if (!b.until || b.until < now) continue;
-              const h = (b.until - now) / 3600000; if (h > 96) continue;
+              const h = b.until ? (b.until - now) / 3600000 : 7 * 24; if (h > 96) continue;
               const pity = S.pity?.[b.series] || 0, pmax = (() => { try { return G.pityMax(b); } catch { return 50; } })();
               const best = pulls?.banners?.[0]?.banniere === b.series;
               if (pity > 0 || best) {
@@ -2533,6 +2539,16 @@
               if (!/boosters|invocation/.test(location.hash)) { pb.style.display = 'none'; shown = false; return; }
               if (shown || busy) return;
               pb.style.display = 'block';
+              // 5.70.3 : la mesure du PC (« Mesurer les bannieres ») remplace l'ancienne simulation du navigateur (1 combat, niveau 22).
+              const pi = planInv();
+              if (pi?.mesure || localPC.ok) {
+                const sg = x => (x > 0 ? '+' : '') + x;
+                pb.innerHTML = `<div class="k-ttl">Bannieres pour tes cartes</div>` + (!pi?.mesure ? `<div style="opacity:.8">Pas encore mesurees : lance « Mesurer les bannieres » dans le launcher, page Progresser (bloc Plan d'invocation).</div>`
+                  : (pi.bannieres || []).map((b, i) => `<div style="opacity:${i ? .8 : 1};margin-top:3px">${i ? '' : '<b>'}${i + 1}. ${b.souvenir ? 'Souvenirs ' : ''}${b.serie}${i ? '' : '</b>'}${b.carte ? ` · ${b.carte} ${b.rarete} <span style="color:${b.gain > (pi.bruit ?? 3) ? '#2fd27a' : '#ffc24a'}">${sg(b.gain)}</span> pts de 3 etoiles` : ''} · pity ${b.pity}/50</div>`).join('')
+                  + `<div style="margin-top:6px"><b>Gemmes :</b> ${pi.gemmesTxt || 'garde tes gemmes'}</div>`
+                  + `<div style="margin-top:6px;opacity:.55;font-size:11px">Mesure du PC${pi.date ? ' du ' + new Date(pi.date).toLocaleString('fr-FR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}${pi.aRefaire ? ' (palier change : a refaire)' : ''}, 120 combats Cauchemar, cartes au 99. Ecart de mesure : ${pi.bruit ?? 3} pts.</div>`);
+                shown = true; setTimeout(() => { shown = false; }, 60000); return;
+              }
               const cached = lsGet(LS.pulls, null);
               if (!cached) pb.innerHTML = '<div class="k-ttl">Valeur des bannieres</div><div style="opacity:.7">Simulation des cartes vedettes (environ 1 minute la premiere fois)...</div>';
               busy = true;
