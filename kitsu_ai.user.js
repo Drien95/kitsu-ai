@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KitsuAI - conseiller de combat, d'equipe et de tirage
 // @namespace    kitsu-ai
-// @version      5.69.0
+// @version      5.70.0
 // @description  Conseiller en direct pour kitsu.games (lecture seule, ne clique rien, desactive en arene)
 // @match        https://kitsu.games/*
 // @match        https://*.kitsu.games/*
@@ -45,7 +45,7 @@
       //   Alt+K                      replie / deplie le dock (deplacable a la souris par sa barre)
 
       (() => {
-        if (window.KitsuAI && window.KitsuAI.__v === '5.69.0') return;
+        if (window.KitsuAI && window.KitsuAI.__v === '5.70.0') return;
         try { window.KitsuAI?.stop?.(); } catch {}
         const B = window.BattleCore;
         const COST = { basic: 10, skill: 25, ult: 20, rest: -45 };
@@ -145,10 +145,6 @@
           rembourse: S => { try { return typeof G?.rebirthRefund === 'function' ? G.rebirthRefund(S) : Math.floor(0.25 * Math.max(0, (+S.stats?.kiSpent || 0) - (+S.rb?.spent || 0))); } catch { return 0; } },
           memFin: S => { try { return typeof G?.memoryEnd === 'function' ? G.memoryEnd(S) : 0; } catch { return 0; } },
           memOuvert: (S, now = Date.now()) => { try { return typeof G?.memoriesOpen === 'function' && !!G.memoriesOpen(S, now); } catch { return false; } },
-          // Banniere Souvenirs conseillee : celle ou ton pity est le plus avance (une LR de la banniere a 50), parmi les ouvertes.
-          memConseil: (S, now = Date.now()) => { try { const L = (G.MEMORY_BANNERS || []).filter(b => typeof G.memoryBannerOpen !== 'function' || G.memoryBannerOpen(S, now, b));
-            const pity = b => { try { return typeof G.pityOf === 'function' ? G.pityOf(S, b) : (S.pity?.[b.series] || 0); } catch { return 0; } }, max = b => { try { return typeof G.pityMax === 'function' ? G.pityMax(b) : (b.pity || 50); } catch { return 50; } };
-            return L.map(b => ({ b, serie: b.series || b.s?.name || '?', pity: pity(b), max: max(b) })).sort((x, y) => y.pity / y.max - x.pity / x.max)[0] || null; } catch { return null; } },
           // Cartes pretes a eveiller (cardAwakeningStatus du jeu), celles de tes meilleurs trios d'abord.
           // Gardees 10 s : le guide repasse souvent, et une collection compte ~2 000 cartes.
           eveils: (S, now = Date.now()) => { if (v2._ev && now - v2._ev.t < 10000) return v2._ev.l; const l = v2._eveils(S, now); v2._ev = { t: now, l }; return l; },
@@ -340,9 +336,10 @@
             const gd = lsGet('kitsu_ai_guild', null), evr = lsGet('kitsu_ai_events', null)?.combats || [];
             const evs = openEvents(now).map(e => ({ titre: e.banner?.series || e.title, fin: e.banner?.until || null, reste: evr.filter(r => r.evId === e.id && !r.fait && !S.ev?.clear?.[r.id] && r.kind !== 'farm').length }));
             const bans = (G.BANNERS || []).filter(b => b.until && b.until > now && (b.opens || b.from || 0) <= now).map(b => ({ serie: b.series, fin: b.until, pity: `${S.pity?.[b.series] || 0}/${(() => { try { return G.pityMax ? G.pityMax(b) : 50; } catch { return 50; } })()}` }));
-            await localAsk('/jeu', { energie: en, guilde: gd ? { boss: gd.boss?.left || 0, raid: gd.pain?.left || 0 } : null, evenements: evs, bannieres: bans }, 3000);
+            let invoc = null; try { invoc = invocEtat(S, now); } catch {}
+            await localAsk('/jeu', { energie: en, guilde: gd ? { boss: gd.boss?.left || 0, raid: gd.pain?.left || 0 } : null, evenements: evs, bannieres: bans, invoc }, 3000);
             // Plan d'XP du PC (5.21) : tous les modes (Campagne, Tour, Raid, Arene en prive). Relu toutes les 10 min.
-            if (Date.now() - (lsGet('kitsu_ai_planxp', null)?.t || 0) > 10 * 60000) { const p = await localAsk('/plan', null, 4000); if (p && !p.err) lsSet('kitsu_ai_planxp', { t: Date.now(), cible: p.cible || null, suite: Array.isArray(p.suite) ? p.suite : [], marche: Array.isArray(p.marche) ? p.marche : [], garder: p.garder && Array.isArray(p.garder.ids) ? p.garder : null }); }
+            if (Date.now() - (lsGet('kitsu_ai_planxp', null)?.t || 0) > 10 * 60000) { const p = await localAsk('/plan', null, 4000); if (p && !p.err) lsSet('kitsu_ai_planxp', { t: Date.now(), cible: p.cible || null, suite: Array.isArray(p.suite) ? p.suite : [], marche: Array.isArray(p.marche) ? p.marche : [], garder: p.garder && Array.isArray(p.garder.ids) ? p.garder : null, invocation: p.invocation?.mesure ? p.invocation : null }); }
           } catch (e) { health.err('synchro PC : ' + e.message); }
         };
         setTimeout(() => { localPing().then(localSync); setInterval(() => localPing().then(localSync), 60000); }, 5000);
@@ -562,7 +559,10 @@
           const reserve = out.length ? (en?.price || 0) + 15 : 15;
           // Les gemmes vont aux tirages seulement si la LR garantie de la banniere est atteignable avec ce qu'on a.
           const pv = bb ? String(bb.pity).split('/').map(Number) : null, needG = pv ? (pv[1] - pv[0]) * GEMS_PER_PITY : Infinity;
-          if (bb && gems >= needG + reserve) out.push({ id: 'pull', banner: bb.banniere, txt: `Invoque sur ${bb.banniere} : la LR garantie est a ${needG} gemmes et tu en as ${gems}` });
+          // 5.70 : avec le plan d'invocation du launcher (mesure avec tes cartes), c'est lui qui decide des gemmes.
+          const pi = planInv();
+          if (pi?.mesure) { if (pi.gemmes === 'tirer' && pi.choix) out.push({ id: 'pull', banner: pi.choix.serie, txt: `Invoque avec tes gemmes sur ${pi.choix.souvenir ? 'Souvenirs ' : ''}${pi.choix.serie} : ${pi.gemmesTxt}` }); }
+          else if (bb && gems >= needG + reserve) out.push({ id: 'pull', banner: bb.banniere, txt: `Invoque sur ${bb.banniere} : la LR garantie est a ${needG} gemmes et tu en as ${gems}` });
           const shop = lsGet('kitsu_ai_shop', null);
           if (shop && shop.day === S.dshop?.day) for (const o of shop.offres || []) if (o.slot !== 'en' && o.verdict === 'acheter' && !S.dshop?.bought?.[o.slot] && gems >= o.prix + 15) out.push({ id: 'shop-' + o.slot, slot: o.slot, txt: `Boutique du jour : achete ${o.quoi} (${o.prix} gemmes)` });
           return out;
@@ -710,8 +710,16 @@
           const r = S.ev?.runs; return r ? Math.max(0, 3 - (r.n?.[fid] || 0)) : 3;
         };
         const evFightsOf = e => { const out = []; for (const kind of ['farm', 'boss']) for (let d = 0; d < 4; d++) { const id = `${e.id}-${kind}-${d}`; const f = G.EVENT_FIGHTS?.[id] || (() => { try { return G.findFight(id); } catch { return null; } })(); if (f) out.push({ id, kind, d, f }); } return out; };
-        // Invocations Shonen gratuites ("packs") : +1 toutes les 10 min, 10 au maximum (20 en VIP). Pleines = perdues.
-        const packsNow = (S, now = Date.now()) => { const cap = (+S.vipUntil || 0) > now ? 20 : 10; const p = S.packs || { v: cap, t: now }; let v = Math.max(0, Math.round(+p.v || 0)); if (v < cap) v = Math.min(cap, v + Math.floor((now - (+p.t || now)) / 6e5)); return { v, cap, fullIn: v >= cap ? 0 : (cap - v) * 10 - Math.floor(((now - (+p.t || now)) % 6e5) / 60000) }; };
+        // Tickets d'invocation (S.packs, ex « invocations Shonen gratuites ») : +1 toutes les 6 min (3 en VIP) tant que la reserve est
+        // sous 10 (20 en VIP), jusqu'a 99 stockes. Au-dessus du plafond la reserve ne se recharge plus (5.70 : lu dans El/Tl du moteur, 6 min et non 10).
+        // Depuis la V2 ils se depensent sur n'importe quelle banniere (bouton « Tickets d'invocation »), aux taux de la banniere.
+        const packsNow = (S, now = Date.now()) => { const vip = (+S.vipUntil || 0) > now, cap = vip ? 20 : 10, per = vip ? 18e4 : 36e4, p = S.packs || { v: cap, t: now }; let v = Math.max(0, Math.round(+p.v || 0)); if (v < cap) v = Math.min(cap, v + Math.floor((now - (+p.t || now)) / per)); return { v, cap, fullIn: v >= cap ? 0 : Math.ceil(((cap - v) * per - ((now - (+p.t || now)) % per)) / 60000) }; };
+        // 5.70 : plan d'invocation du launcher (/plan invocation) : banniere conseillee, verdict gemmes, LR utiles du ticket LR et de la boutique.
+        const planInv = () => { const p = lsGet('kitsu_ai_planxp', null); return p && Date.now() - p.t < 6 * 3600000 && p.invocation ? p.invocation : null; };
+        const slugBan = n => String(n || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        // Bannieres ouvertes (normales et Souvenirs) et etat des moyens de paiement, envoyes au PC dans /jeu.
+        const invocEtat = (S, now = Date.now()) => { const ouv = []; for (const b of G?.BANNERS || []) { let n = false, m = false; try { n = typeof G.bannersOpen === 'function' ? !!G.bannersOpen(now, b) : b.until > now; } catch {} try { m = typeof G.memoryBannerOpen === 'function' && !!G.memoryBannerOpen(S, now, b); } catch {} if (n || m) ouv.push({ serie: b.series, souvenir: m }); }
+          const pk = packsNow(S, now); return { tickets: pk.v, cap: pk.cap, multis: Math.max(0, +S.multis || 0), ki: +S.ki || 0, ticketsLR: Math.max(0, Math.round(+S.gold || 0)), pity: S.pity || {}, ouvertes: ouv }; };
         // Salle de l'Esprit et du Temps : toujours ouverte, XP de combat x10, 3 essais par jour.
         const SALLE = { id: 'ev-salle', title: "Salle de l'Esprit et du Temps", farm: { give: [{}] }, boss: { give: { s: 2 } } };
         // Defis de doublons (renouveles le lundi a 17 h) : SSR = E, UR = L, LR = M. Seuls les exemplaires en trop comptent.
@@ -736,7 +744,7 @@
         };
         const evScrolls = S => { const sc = S.ev?.sc || {}; return { n: (sc.s || 0) + (sc.m || 0) + (sc.l || 0), xp: (sc.s || 0) * 500 + (sc.m || 0) * 2500 + (sc.l || 0) * 10000, sc }; };
         const KitsuAI = {
-          __v: '5.69.0',
+          __v: '5.70.0',
           W: (() => { const d = { norm: W_NORM, boss: W_BOSS, nm: W_NM, tower: W_TOWER }, w = lsGet(LS.w, null); if (!w) return d; for (const k of Object.keys(d)) if (w[k]?.length === NF) d[k] = w[k]; return d; })(),
           _train: null,
 
@@ -988,8 +996,8 @@
               let best = 0;
               for (const x of base) for (let j = 0; j < 3; j++) { const t = x.t.slice(); t[j] = o.id; best = Math.max(best, await this._wins(t, S)); }
               await idle();
-              const gain = best - base[0].w, perCent = gain / o.price * 100;
-              out.push({ slot: o.slot, quoi: `${short(o.id)} (${window.CHAR_BY_ID[o.id].r})`, prix: o.price, gain, verdict: gain > 0 && (perCentBanner == null || perCent >= perCentBanner) ? 'acheter' : 'passer', pourquoi: `${gain >= 0 ? '+' : ''}${gain} victoires sur ${this._refFights().length} boss${perCentBanner != null ? ` (${perCent.toFixed(1)} pour 100 gemmes, banniere : ${perCentBanner.toFixed(1)})` : ''}` });
+              const gain = best - base[0].w, perCent = gain / o.price * 100, utileLR = (planInv()?.utilesLR || []).includes(+o.id);
+              out.push({ slot: o.slot, quoi: `${short(o.id)} (${window.CHAR_BY_ID[o.id].r})${utileLR ? ', une des LR utiles mesurees par le launcher' : ''}`, prix: o.price, gain, verdict: utileLR || gain > 0 && (perCentBanner == null || perCent >= perCentBanner) ? 'acheter' : 'passer', pourquoi: `${gain >= 0 ? '+' : ''}${gain} victoires sur ${this._refFights().length} boss${perCentBanner != null ? ` (${perCent.toFixed(1)} pour 100 gemmes, banniere : ${perCentBanner.toFixed(1)})` : ''}` });
             }
             const res = { day, n: Object.keys(S.owned || {}).length, t: Date.now(), offres: out,
               guilde: 'Boutique de guilde : prends d\'abord l\'energie x10 (120 points), qui vaut ~30 gemmes d\'etoiles, puis les 5 invocations (150 points, ~25 gemmes)' };
@@ -1088,7 +1096,7 @@
             if (S.tower?.best != null) data.tower = { best: +S.tower.best || 0 };
             // 5.62 : V2 du jeu. Transcendances (plafond de puissance des equipes), Ki depenses (gemmes rendues a la Transcendance),
             // Eveil du compte et cartes eveillees (lus par le jeu lui-meme avec G.withAwOf : +10 %, niveau 100).
-            if (S.rb) data.rb = { n: Number.isInteger(+S.rb.n) && +S.rb.n > 0 ? +S.rb.n : 0, spent: +S.rb.spent || 0 };
+            if (S.rb) data.rb = { n: Number.isInteger(+S.rb.n) && +S.rb.n > 0 ? +S.rb.n : 0, spent: +S.rb.spent || 0, ...(+S.rb.at > 0 ? { at: +S.rb.at } : {}) }; // 5.70 : at = ouverture des Souvenirs (7 jours)
             if (S.stats?.kiSpent != null) data.kiSpent = +S.stats.kiSpent || 0;
             // 5.63 : Ki en reserve, perdus a la Transcendance (ki = min(ki, 0) + remboursement) : le guide dit combien depenser avant.
             if (S.ki != null) data.ki = +S.ki || 0;
@@ -1287,6 +1295,39 @@
               return mark(null, txt, key);
             };
             const snooze = (id, min) => { const sz = lsGet('kitsu_ai_snooze', {}); sz[id] = Date.now() + min * 60000; lsSet('kitsu_ai_snooze', sz); };
+            // 5.70 : ecran d'invocation. La banniere vient du plan d'invocation du launcher (mesuree avec tes cartes, Souvenirs compris),
+            // jamais « la premiere de la liste ». Ordre de paiement (regles du moteur, pull) : 1. multi x10 offerte, 2. tickets d'invocation
+            // en x10 (au-dessus de 10 la reserve ne se recharge plus), 3. gemmes seulement si le plan dit « tirer », 4. ticket LR : libre.
+            // x1 et x5 ne sont jamais entoures : seul le x10 fait avancer la pity.
+            const guideInvocation = (S, aller = false) => {
+              const surInv = /^#(invocation|boosters|lr)(\/|$)/.test(location.hash);
+              if (!surInv && !aller) return null;
+              const pi = planInv(), pk = packsNow(S), multis = Math.max(0, +S.multis || 0), gold = Math.max(0, Math.round(+S.gold || 0));
+              const lrTxt = gold > 0 ? ` · ticket LR (${gold}) : quand tu veux${pi?.utilesLR?.length ? `, ${pi.utilesLR.length} LR utiles sur ~110` : ''}` : '';
+              if (!pi?.mesure || !pi.choix) return surInv ? mark(null, `banniere pas encore mesuree avec tes cartes : lance « Mesurer les bannieres » dans le launcher (Cartes et conseils). En attendant : x10 seulement, jamais x1 ni x5 (pas de pity)`, 'inv-mesure') : null;
+              const ch = pi.choix, nomB = `${ch.souvenir ? 'Souvenirs ' : ''}${ch.serie}`, pourquoi = ch.utile && ch.carte ? ` (${ch.carte.nom} ${ch.carte.rarete} : ${ch.carte.gain > 0 ? '+' : ''}${ch.carte.gain} pts de 3 etoiles pour toi)` : ' (aucune carte ne t\'aide vraiment, mais c\'est la meilleure)';
+              const offerte = multis > 0, tickets = pk.v >= 10, gemmes = pi.gemmes === 'tirer' && (+S.ki || 0) >= 50;
+              if (!offerte && !tickets && !gemmes) return surInv ? mark(null, `rien a invoquer maintenant : ${pi.gemmesTxt || 'garde tes gemmes'}${pk.v ? ` · tickets ${pk.v}/10, x10 a 10` : ''}${lrTxt}`, 'inv-rien') : null;
+              const etape = offerte ? '1/4 : multi-invocation x10 offerte' : tickets ? `2/4 : tickets d'invocation x10 (${pk.v} a ${pk.v - 10})` : '3/4 : gemmes x10';
+              if (!surInv) return mark(qv('a[data-view="boosters"]') || qv('a[href="#invocation"]'), `${etape} sur ${nomB} : ouvre Bannieres`, 'inv-nav');
+              // Ecran de resultats encore ouvert : relancer la meme chose s'il le propose, sinon le fermer.
+              const re = [...document.querySelectorAll('[data-reopen]')].filter(e => vis(e) && !e.disabled);
+              if (re.length) { const r = offerte ? re.find(e => e.dataset.ticket === 'multi') : tickets ? re.find(e => e.dataset.reopen === '10' && e.dataset.ticket === 'shonen') : re.find(e => e.dataset.reopen === '10' && !e.dataset.ticket);
+                if (r) return mark(r, `${etape} sur ${nomB}`, 'inv-re'); const c = [...document.querySelectorAll('[data-close-op]')].find(vis); return mark(c || null, `ferme les resultats, puis ${etape} sur ${nomB}`, 'inv-close'); }
+              const slug = slugBan(ch.serie), cible = '#invocation/' + (ch.souvenir ? 'memory/' : '') + slug;
+              if (location.hash !== cible) {
+                const lien = [...document.querySelectorAll(`a[href="${cible}"]`)].find(vis) || [...document.querySelectorAll(`[data-banner-sel="${ch.index}"]`)].find(vis);
+                const ouv = ch.souvenir ? [...document.querySelectorAll('#banner-memories a, #banner-memories button, a[href^="#invocation/memory/"]')].find(vis) : null;
+                return mark(lien || ouv || null, `pas cette banniere : ouvre ${nomB}${pourquoi}`, 'inv-ban' + slug);
+              }
+              if (offerte) { const b = [...document.querySelectorAll('[data-ticket="multi"]')].find(e => vis(e) && !e.disabled); return mark(b || null, `${etape} sur ${nomB} : gratuite, pity +1`, 'inv-multi'); }
+              const pay = tickets ? 'shonen' : 'gems', sw = [...document.querySelectorAll(`[data-banner-pay="${pay}"]`)].find(vis);
+              if (sw && !sw.classList.contains('on')) return mark(sw, `${etape} : choisis « ${tickets ? 'Tickets d\'invocation' : 'Gemmes'} »`, 'inv-pay' + pay);
+              const n10 = [...document.querySelectorAll('[data-portal-n="10"]')].find(vis);
+              if (n10 && !n10.classList.contains('on')) return mark(n10, `${etape} : choisis x10 (x1 et x5 ne font pas avancer la pity)`, 'inv-n10');
+              const go = [...document.querySelectorAll('#hero .kp-open, button.banner-summon[data-open="10"]')].find(e => vis(e) && !e.disabled);
+              return mark(go || null, `${etape} sur ${nomB}${tickets ? ', puis encore jusqu\'a moins de 10' : ` : ${pi.gemmesTxt}`}`, 'inv-go' + pay);
+            };
             window.__kitsuGuideT = setInterval(siCache('guide', () => {
               // 5.58 : tourne aussi onglet cache (demande d'Adrien du 21/11)
               try {
@@ -1343,11 +1384,7 @@
                   if (aw.length) { const ev = v2.eveils(S1, now1), b = ev.map(x => aw.find(e => +e.getAttribute('data-awaken-card') === x.id && !e.disabled)).find(Boolean);
                     if (b) { const id = +b.getAttribute('data-awaken-card'), x = ev.find(y => y.id === id); return mark(b, `Eveil : eveille ${short(id)} (${x.cost} essences)${x.utile ? ', elle est dans tes meilleurs trios' : ''}`, 'awk' + id); }
                     const f = [...document.querySelectorAll('[data-awakening-ready]')].find(vis); if (ev.length && f) return mark(f, 'Eveil : coche « Pretes a eveiller »', 'awkf'); }
-                  const memOpen = [...document.querySelectorAll('button.banner-summon[data-open]')].filter(vis), memSec = location.hash.startsWith('#invocation/memory/');
-                  if (memSec || [...document.querySelectorAll('#banner-memories')].some(vis)) { const m = v2.memConseil(S1, now1);
-                    if (m) { const slug = location.hash.split('/')[2] || '', bon = memSec && (decodeURIComponent(slug).toLowerCase().includes(String(m.serie).toLowerCase().slice(0, 5)) || [...document.querySelectorAll('h1,h2,h3')].some(e => vis(e) && (e.innerText || '').toLowerCase().includes(String(m.serie).toLowerCase())));
-                      if (!bon) { const a = [...document.querySelectorAll('a[href^="#invocation/memory/"]')].filter(vis).find(e => (e.closest('article,section,div')?.innerText || '').toLowerCase().includes(String(m.serie).toLowerCase())); if (a) return mark(a, `Souvenirs : ouvre ${m.serie} (pity ${m.pity}/${m.max})`, 'mem' + m.serie); }
-                      else { const x10 = memOpen.find(e => e.dataset.open === '10' && e.dataset.ticket === 'multi') || ((+S1.ki || 0) >= 50 ? memOpen.find(e => e.dataset.open === '10') : null); if (x10) return mark(x10, `Souvenirs ${m.serie} : x10 (pity ${m.pity}/${m.max}, la LR de la banniere a ${m.max})`, 'mem10' + m.serie); } } }
+                  { const gi = guideInvocation(S1); if (gi) return gi; }
                   const rbt = [...document.querySelectorAll('.rbt-go[data-rbt-go]')].find(vis);
                   if (rbt) { const ki = +S1.ki || 0, n5 = document.querySelectorAll('[data-rbt-card].sel').length;
                     if (ki > 0) return mark(null, `Transcendance : depense d'abord tes ${ki} Ki, ils seront perdus (tu recuperes ${v2.rembourse(S1)} Ki)`, 'rbtki');
@@ -1539,21 +1576,9 @@
                   const toEvents = why => onEvents ? null : goView('events', `${evA.txt}${why ? ' : ' + why : ''}`, 'evnav' + evA.id);
                   if (evA.id === 'packs' || evA.id === 'bells') {
                     if (evA.id === 'bells') { const b = [...document.querySelectorAll('[data-ev-bells]')].find(vis); if (b) return mark(b, evA.txt, 'bells'); const n = toEvents('ouvre Evenements'); if (n) return n; }
-                    const go = [...document.querySelectorAll('[data-goto="invocation"]')].find(vis);
-                    if (go) return mark(go, evA.txt, 'packs-go');
-                    if (!/invocation|boosters/.test(location.hash)) return mark(qv('a[data-view="boosters"]'), evA.txt + ' : ouvre Bannieres, banniere Shonen', 'packs-nav');
-                    const sh = [...document.querySelectorAll('button,a,[data-banner]')].find(e => vis(e) && /shonen/i.test(e.innerText || '') && !/x10/i.test(e.innerText || ''));
-                    if (!/shonen/i.test(location.hash) && sh) return mark(sh, evA.txt + ' : choisis la banniere Shonen', 'packs-ban');
-                    // x10 seulement s'il est actif (10 invocations disponibles), sinon x1 a repeter.
-                    // Ecran de resultats d'invocation : ses propres boutons [data-reopen] (les [data-open] de la banniere sont dessous).
-                    // 5.56.3 : l'ecran de resultats reste dans la page une fois ferme (cache) : seuls ses boutons VISIBLES comptent.
-                    // Invocations gratuites seulement : ni ticket (multi offerte, LR), ni cout en gemmes (◆).
-                    const free = e => vis(e) && !e.disabled && !e.dataset.ticket && !/◆/.test(e.textContent || '');
-                    const pickB = n => [...document.querySelectorAll(`[data-reopen="${n}"]`)].find(free) || ([...document.querySelectorAll('[data-reopen]')].some(vis) ? null : [...document.querySelectorAll(`[data-open="${n}"]`)].find(free));
-                    const x10 = pickB(10), x1 = pickB(1);
-                    if (x10) return mark(x10, evA.txt + ' : multi-invocation x10', 'packs-open10');
-                    if (x1) return mark(x1, evA.txt + ' : clique sur « Invoquer x1 » (une par une, le x10 demande 10 invocations)', 'packs-open1');
-                    return mark(null, evA.txt, 'packs-open');
+                    // 5.70 : les tickets vont sur la banniere conseillee par le plan d'invocation (taux de banniere + pity), plus sur Shonen.
+                    { const gi = guideInvocation(S, true); if (gi) return gi; }
+                    return mark(null, evA.txt + ' : lance « Mesurer les bannieres » dans le launcher pour savoir ou', 'packs-open');
                   }
                   if (evA.id.startsWith('zeni-')) { const b = [...document.querySelectorAll(`[data-ev-buy="${evA.id.slice(5)}"]`)].find(vis); if (b) return mark(b, evA.txt, evA.id); const n = toEvents('ouvre Evenements, puis le Comptoir'); if (n) return n; return mark([...document.querySelectorAll('[data-evp-shop]')].find(vis) || null, evA.txt + ' : ouvre le Comptoir', 'shop' + evA.id); }
                   if (evA.id === 'scrolls') {
@@ -1654,6 +1679,7 @@
                       snooze(eco.id, 10);
                     }
                     if (eco.id === 'pull') {
+                      if (planInv()?.mesure) { const gi = guideInvocation(S, true); if (gi) return gi; }
                       if (!/invocation|boosters/.test(location.hash)) return mark(qv('a[data-view="boosters"]'), eco.txt + ' : ouvre Bannieres', 'eco-nav');
                       const slug = (eco.banner || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-');
                       if (slug && !location.hash.includes(slug)) { const sel = [...document.querySelectorAll('button,a,[data-banner]')].find(e => vis(e) && (e.innerText || '').trim().toLowerCase().startsWith((eco.banner || '').toLowerCase())); return mark(sel || null, `${eco.txt} : choisis la banniere ${eco.banner}`, 'eco-ban'); }
@@ -1676,6 +1702,7 @@
                   }
                   const pulls = lsGet(LS.pulls, null);
                   if (econActions(S, 0).some(a => a.id === 'pull')) {
+                    if (planInv()?.mesure) { const gi = guideInvocation(S, true); if (gi) return gi; }
                     if (!/invocation|boosters/.test(location.hash)) return mark(qv('a[data-view="boosters"]'), `invoque x10 sur ${pulls.banners[0].banniere} : ouvre Bannieres`, 'nav-b');
                     return mark(qv('[data-open="10"]'), `multi-invocation x10 sur ${pulls.banners[0].banniere}`, 'pull');
                   }
@@ -1770,7 +1797,8 @@
           _evActions(S = save(), en = 99) {
             const out = [], now = Date.now(), E = lsGet('kitsu_ai_events', null), rows = E?.combats || [];
             const pk = packsNow(S, now);
-            if (pk.v >= pk.cap - 2 || (pk.v > 0 && /invocation\/shonen/.test(location.hash))) out.push({ id: 'packs', prio: 0, txt: pk.v >= pk.cap - 2 ? `${pk.v}/${pk.cap} invocations Shonen gratuites : utilise-les (pleines, elles ne se rechargent plus)` : `encore ${pk.v} invocation${pk.v > 1 ? 's' : ''} Shonen gratuite${pk.v > 1 ? 's' : ''} : utilise-les toutes` });
+            // 5.70 : seul le x10 fait avancer la pity : on ne propose les tickets que par 10 (et la multi offerte, toujours gratuite).
+            if (pk.v >= Math.max(10, pk.cap - 2) || (+S.multis || 0) > 0) out.push({ id: 'packs', prio: 0, txt: (+S.multis || 0) > 0 && pk.v < 10 ? `multi-invocation x10 offerte (${+S.multis}) : utilise-la` : pk.v >= pk.cap ? `${pk.v} tickets d'invocation (plafond ${pk.cap}) : la reserve ne se recharge plus, invoque par x10` : `${pk.v}/${pk.cap} tickets d'invocation : invoque par x10 avant qu'ils soient pleins` });
             if ((S.ev?.bells || 0) >= 20) out.push({ id: 'bells', prio: 1, txt: `${S.ev.bells} clochettes : echange-les contre une invocation Shonen` });
             const mon = S.ev?.mon || 0, bought = k => { const b = S.ev?.buy?.[k]; return typeof b === 'number' ? b : (b?.n || 0); }, c = COMPTOIR.find(o => mon >= o.prix && !(o.id === 'energy' && bought('energy') >= 3));
             if (c) out.push({ id: 'zeni-' + c.id, prio: 2, txt: `Comptoir : ${mon} Zeni, achete ${c.txt} (${c.prix} Zeni)` });
@@ -1836,7 +1864,7 @@
             const pulls = lsGet(LS.pulls, null), bb = pulls?.banners?.[0];
             const pullA = econActions(S, 99).find(a => a.id === 'pull');
             if (pullA) add(4, pullA.txt);
-            else add(7, `Gemmes : ${gems}. Garde-les (LR de la boutique du jour a 1 500, ou une LR garantie atteignable) ; les invocations Shonen gratuites suffisent pour tirer`);
+            else add(7, planInv()?.mesure ? `Gemmes : ${gems}. ${planInv().gemmesTxt}` : `Gemmes : ${gems}. Garde-les (LR de la boutique du jour a 1 500, ou une LR garantie atteignable) ; les tickets d'invocation suffisent pour tirer`);
             // Guilde : raid Pain
             try {
               const r = await fetch('/api/guilds/pain', { credentials: 'include', headers: { Authorization: 'Bearer ' + (localStorage.getItem('kitsu_token') || '') } });
@@ -1951,7 +1979,7 @@
                 const lv = S.acct?.lv || 1, ki = +S.ki || 0, n = v2.rb(S);
                 if (lv >= 100) add(3, `Transcendance possible (niveau ${lv}) : ${ki > 0 ? `depense d'abord tes ${ki} Ki (la reserve est perdue), ` : ''}${S.tower?.run ? 'termine ta montee de Tour, ' : ''}tu recuperes ${v2.rembourse(S)} Ki. Collection, onglet Transcendance`);
                 else add(7, `Rush niveau 100 : il te reste ${v2.resteXp(S).toLocaleString('fr-FR')} XP de compte (niveau ${lv}). La Tour rapporte le plus par energie (+6 XP par etage, 30 au boss)`);
-                if (v2.memOuvert(S, now)) { const f = v2.memFin(S) - now, m = v2.memConseil(S, now); add(2, `Souvenirs : ${Math.floor(f / 86400000)} j ${Math.floor(f % 86400000 / 3600000)} h restants.${m ? ` Banniere conseillee : ${m.serie} (pity ${m.pity}/${m.max}, une LR de la banniere au bout)` : ''} La MR sort a 0,01 % : ne la vise pas`); }
+                if (v2.memOuvert(S, now)) { const f = v2.memFin(S) - now, pi = planInv(); add(2, `Souvenirs : ${Math.floor(f / 86400000)} j ${Math.floor(f % 86400000 / 3600000)} h restants.${pi?.choix ? ` Banniere conseillee (mesuree avec tes cartes) : ${pi.choix.souvenir ? 'Souvenirs ' : ''}${pi.choix.serie}${pi.choix.carte ? `, ${pi.choix.carte.nom} ${pi.choix.carte.gain > 0 ? '+' : ''}${pi.choix.carte.gain}` : ''}. ${pi.gemmesTxt}` : ' Lance « Mesurer les bannieres » dans le launcher pour savoir laquelle ouvrir'}. La MR sort a 0,01 % : ne la vise pas`); }
                 const ev = v2.eveils(S, now); if (ev.length) add(ev[0].utile ? 3 : 6, `Eveil possible : ${short(ev[0].id)} (${ev[0].cost} essences sur ${ev[0].balance})${ev.length > 1 ? `, et ${ev.length - 1} autre${ev.length > 2 ? 's' : ''}` : ''}. Collection, onglet Eveil`);
                 const es = v2.essences(S); if (n > 0 && es) add(9, `Essences : ${es.balance} en reserve, ${es.earned}/130 cette semaine (guilde et autres ; Tour, Cauchemar et raid sans plafond)`);
                 // 5.66 : tickets LR (S.gold) : une LR au hasard parmi celles du jeu, chances egales, sans pity ni date de fin, gardes a la Transcendance.

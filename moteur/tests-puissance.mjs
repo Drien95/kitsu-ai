@@ -1,4 +1,4 @@
-// Tests sans le moteur du jeu (lances par la verification GitHub) : limite de puissance et Eveil (lib/puissance.mjs, 5.62).
+// Tests sans le moteur du jeu (lances par la verification GitHub) : limite de puissance et Eveil (lib/puissance.mjs, 5.62), plan d'invocation (5.70).
 // Faux moteur qui suit la regle lue dans le jeu le 28/11/2026 : SSR 5, UR 8, LR 12, MR 16, X : SSR 7, UR 11, LR 15 ;
 // +4 par LR des la 3e, +12 par MR en plus ; plafond 28, puis +8, +8, +4, +4, +4, puis +2, max 64.
 import { limitePuissance, eveilDe, transcendancesDe, classeRarete, raretesChoisies, RARETES_V2 } from './lib/puissance.mjs';
@@ -123,4 +123,21 @@ t('--raretes : noms V2, ancien LR,UR,SSR et vide', raretesChoisies('SSR,MR').joi
   t('garder : calcul Campagne absent', !!cartesAGarder({ c3: {}, owned: [], office: () => false, classeDe }).err);
   t('garder : office d\'apres rebirthKeeps du jeu, sinon editions et LR-X', estOffice({ rebirthKeeps: () => true }, {}, { id: 1 }) && estOffice({}, {}, { id: 2, edition: 1 }) && estOffice({}, { lrx: [3] }, { id: 3 }) && !estOffice({}, {}, { id: 4, r: 'M' }));
   t('garder : seule une LR simple peut devenir LR-X', peutLRX({ r: 'M' }) && !peutLRX({ r: 'M', edition: 1 }) && !peutLRX({ r: 'M', appearanceRarity: 'MR' }) && !peutLRX({ r: 'L' })); }
+// 5.70 : plan d'invocation (lib/plan.mjs planInvocation) : banniere conseillee, ordre de paiement, verdict gemmes.
+{ const { planInvocation } = await import('./lib/plan.mjs');
+  const lr = (id, gain) => ({ id, carte: 'c' + id, rarete: 'LR', gain, chanceX10: 0.6 });
+  const inv = { date: '2026-11-29', palier: 1, plafond: 36, combats: 120, reference: { equipe: 'x', s3: 37.5 }, ticketLR: { lr: 110, moyenne: 0.4, utiles: [{ id: 9, carte: 'T', gain: 13.9 }] },
+    bannieres: [{ serie: 'Naruto', index: 3, souvenir: true, garantie: 0, parX10: 0.11, meilleure: { id: 1, carte: 'Kyubi', rarete: 'UR', gain: 8.6 } }, { serie: 'Kingdom', index: 7, souvenir: true, garantie: 1.1, parX10: 0.05, meilleure: lr(2, 3.3) }] };
+  const jeu = { invoc: { tickets: 31, cap: 10, multis: 1, ki: 7099, ticketsLR: 1, pity: {}, ouvertes: [{ serie: 'Naruto', souvenir: true }, { serie: 'Kingdom', souvenir: true }] } };
+  const P = planInvocation({ S: { rb: { n: 1 } }, conseils: { invocation: inv }, jeu });
+  t('invocation : banniere la mieux mesuree, pas la premiere de la liste', P.choix?.serie === 'Naruto' && P.choix.souvenir && P.choix.utile);
+  t('invocation : offerte puis tickets x10 (31 -> 3 fois)', P.etapes.map(e => e.quoi).join() === 'offerte,tickets' && P.etapes[1].fois === 3);
+  t('invocation : gemmes gardees si la LR garantie ne bat pas le bruit', P.gemmes.verdict === 'garder');
+  const inv2 = { ...inv, bannieres: [{ ...inv.bannieres[1], garantie: 6 }] };
+  const P2 = planInvocation({ S: { rb: { n: 1 } }, conseils: { invocation: inv2 }, jeu: { invoc: { ...jeu.invoc, multis: 0, tickets: 4, pity: { Kingdom: 10 } } } });
+  t('invocation : gemmes jusqu a la pity si la LR garantie vaut le coup', P2.gemmes.verdict === 'tirer' && P2.gemmes.fois === 40 && P2.gemmes.prix === 2000);
+  const P3 = planInvocation({ S: { rb: { n: 1 } }, conseils: { invocation: inv2 }, jeu: { invoc: { ...jeu.invoc, multis: 0, tickets: 4, ki: 500 } } });
+  t('invocation : pas assez de gemmes pour la pity = garder', P3.gemmes.verdict === 'garder');
+  t('invocation : banniere fermee ignoree, mesure d un autre palier signalee', planInvocation({ S: { rb: { n: 2 } }, conseils: { invocation: inv }, jeu: { invoc: { ...jeu.invoc, ouvertes: [{ serie: 'Kingdom', souvenir: true }] } } }).choix.serie === 'Kingdom' && planInvocation({ S: { rb: { n: 2 } }, conseils: { invocation: inv }, jeu }).aRefaire);
+  t('invocation : sans mesure', planInvocation({ S: {}, conseils: {}, jeu }).mesure === false); }
 console.log(`\n${ok} reussi(s), ${ko} echec(s)`); process.exit(ko ? 1 : 0);

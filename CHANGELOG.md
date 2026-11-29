@@ -4,6 +4,16 @@ Les versions les plus récentes en premier. Les versions 1.x à 3.x sont résum�
 
 ---
 
+## 5.70.0
+
+- **Script, invocation : le guide choisissait la bannière au hasard.** Sur les Souvenirs, il prenait celle où la pity est la plus avancée, donc la première de la liste (Bleach) quand tout est à 0. Il envoyait aussi les tickets d'invocation sur la bannière Shonen. La bannière vient maintenant du plan d'invocation du launcher, mesuré avec tes cartes ; sans mesure, le guide le dit au lieu de choisir.
+- Règles lues dans le moteur du jeu (`pull`, `goldPull`) : la multi ×10 offerte et les tickets d'invocation marchent sur toute bannière, Souvenirs compris, aux taux de la bannière (LR 0,4 % au lieu de 0,2 % sur Shonen). Seul un ×10 fait avancer la pity. Au-dessus de 10 (20 en VIP), la réserve de tickets ne se recharge plus. Elle gagne 1 ticket toutes les 6 min et non 10. Le ticket LR donne une LR au hasard parmi toutes, sans pity.
+- Ordre de paiement dans le guide : 1. la multi ×10 offerte, 2. les tickets d'invocation en ×10 (encadré sur « Tickets d'invocation », puis ×10, puis Ouvrir), 3. les gemmes seulement si le plan dit d'invoquer, 4. le ticket LR quand tu veux. ×1 et ×5 ne sont jamais encadrés. Sur la mauvaise bannière, le guide encadre la bonne.
+- Nouveau calcul « Bannières : quoi invoquer » (`conseils.mjs --parties invocation`). Il mesure toutes les bannières ouvertes, normales et Souvenirs, avec les cartes que tu possèdes vraiment, sous ton plafond de puissance. Pour chaque carte vedette (LR, UR, MR des Souvenirs), il prend le meilleur trio avec elle au niveau 99. Il donne aussi la valeur d'un ×10 (chance de chaque carte multipliée par son gain, plus la LR garantie au hasard au 50e ×10) et la valeur du ticket LR (LR utiles sur ~110).
+- Launcher, Cartes et conseils : nouveau bloc « Plan d'invocation » avec les étapes de paiement, le classement des bannières, la pity et les LR utiles du ticket LR et de la boutique. Les gemmes ne vont aux bannières que si la LR garantie bat ton trio de plus de 3 points (écart de mesure) et que tu peux aller jusqu'à la pity. `/plan` envoie le plan au script. Le script envoie l'état des paiements dans `/jeu`, et la date de la Transcendance dans la sauvegarde (ouverture des Souvenirs).
+- Boutique du jour : une LR qui fait partie des LR utiles mesurées est conseillée à l'achat.
+- Conseils de cartes : les trios de référence ne gardent que les cartes que tu possèdes encore (après une Transcendance, l'ancienne analyse en contenait d'autres).
+
 ## 5.69.0
 
 - Nouveau : « Cartes à garder à la Transcendance » (page Sauvegarde). Règles lues dans le moteur V2 : les éditions, exclusives (raid, Souvenirs) et LR-X sont gardées d'office (`G.rebirthKeeps`), puis 5 cartes au choix et 1 UR ou SSR en bonus. KitsuAI garde des trios entiers : à chaque pas, le trio sûr à 3★ (au moins 60 %) qui couvre le plus de combats nouveaux par carte ajoutée, d'après le calcul Campagne du palier suivant (son plafond de puissance), puis des échanges d'une carte tant que ça garde plus de combats. Le calcul Tour du même palier départage. Sans simulation (`moteur/lib/garder.mjs`, `/api/garder`).
