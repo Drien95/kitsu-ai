@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KitsuAI - conseiller de combat, d'equipe et de tirage
 // @namespace    kitsu-ai
-// @version      5.70.1
+// @version      5.70.2
 // @description  Conseiller en direct pour kitsu.games (lecture seule, ne clique rien, desactive en arene)
 // @match        https://kitsu.games/*
 // @match        https://*.kitsu.games/*
@@ -45,7 +45,7 @@
       //   Alt+K                      replie / deplie le dock (deplacable a la souris par sa barre)
 
       (() => {
-        if (window.KitsuAI && window.KitsuAI.__v === '5.70.1') return;
+        if (window.KitsuAI && window.KitsuAI.__v === '5.70.2') return;
         try { window.KitsuAI?.stop?.(); } catch {}
         const B = window.BattleCore;
         const COST = { basic: 10, skill: 25, ult: 20, rest: -45 };
@@ -746,7 +746,7 @@
         };
         const evScrolls = S => { const sc = S.ev?.sc || {}; return { n: (sc.s || 0) + (sc.m || 0) + (sc.l || 0), xp: (sc.s || 0) * 500 + (sc.m || 0) * 2500 + (sc.l || 0) * 10000, sc }; };
         const KitsuAI = {
-          __v: '5.70.1',
+          __v: '5.70.2',
           W: (() => { const d = { norm: W_NORM, boss: W_BOSS, nm: W_NM, tower: W_TOWER }, w = lsGet(LS.w, null); if (!w) return d; for (const k of Object.keys(d)) if (w[k]?.length === NF) d[k] = w[k]; return d; })(),
           _train: null,
 
@@ -1304,11 +1304,16 @@
             const guideInvocation = (S, aller = false) => {
               const surInv = /^#(invocation|boosters|lr)(\/|$)/.test(location.hash);
               if (!surInv && !aller) return null;
+              // 5.70.2 : ecran de revelation (cartes de dos, « Tout reveler ») : rien a choisir, on revele tout.
+              const rev = surInv && [...document.querySelectorAll('[data-pr-all], #skipAll')].find(e => vis(e) && !e.disabled);
+              if (rev) return mark(rev, 'revele tout : rien a choisir sur ces cartes', 'inv-reveal');
               const pi = planInv(), pk = packsNow(S), multis = Math.max(0, +S.multis || 0), gold = Math.max(0, Math.round(+S.gold || 0));
               const lrTxt = gold > 0 ? ` · ticket LR (${gold}) : quand tu veux${pi?.utilesLR?.length ? `, ${pi.utilesLR.length} LR utiles sur ~110` : ''}` : '';
               if (!pi?.mesure || !pi.choix) return surInv ? mark(null, `banniere pas encore mesuree avec tes cartes : lance « Mesurer les bannieres » dans le launcher, page Progresser (bloc Plan d'invocation) ; si tu viens de le faire, le conseil arrive en moins d'une minute. En attendant : x10 seulement, jamais x1 ni x5 (pas de pity)`, 'inv-mesure') : null;
               const ch = pi.choix, nomB = `${ch.souvenir ? 'Souvenirs ' : ''}${ch.serie}`, pourquoi = ch.utile && ch.carte ? ` (${ch.carte.nom} ${ch.carte.rarete} : ${ch.carte.gain > 0 ? '+' : ''}${ch.carte.gain} pts de 3 etoiles pour toi${ch.carte.gain < 3 ? ', sous l\'ecart de mesure de 3 pts : les bannieres se valent presque' : ''})` : ' (aucune carte ne t\'aide vraiment, mais c\'est la meilleure)';
               const offerte = multis > 0, tickets = pk.v >= 10, gemmes = pi.gemmes === 'tirer' && (+S.ki || 0) >= 50;
+              const fermer = surInv && [...document.querySelectorAll('[data-reopen]')].some(vis) && [...document.querySelectorAll('[data-close-op]')].find(vis);
+              if (!offerte && !tickets && !gemmes && fermer) return mark(fermer, `ferme les resultats : rien d'autre a invoquer (${pi.gemmesTxt || 'garde tes gemmes'})${lrTxt}`, 'inv-fin');
               if (!offerte && !tickets && !gemmes) return surInv ? mark(null, `rien a invoquer maintenant : ${pi.gemmesTxt || 'garde tes gemmes'}${pk.v ? ` · tickets ${pk.v}/10, x10 a 10` : ''}${lrTxt}`, 'inv-rien') : null;
               const etape = offerte ? '1/4 : multi-invocation x10 offerte' : tickets ? `2/4 : tickets d'invocation x10 (${pk.v} a ${pk.v - 10})` : '3/4 : gemmes x10';
               if (!surInv) return mark(qv('a[data-view="boosters"]') || qv('a[href="#invocation"]'), `${etape} sur ${nomB} : ouvre Bannieres`, 'inv-nav');
