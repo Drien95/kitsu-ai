@@ -55,6 +55,8 @@ const readJc = f => { let st; try { st = statSync(f); } catch { jCache.delete(f)
 let scriptVu = null, jeu = null;
 // ---------- plan d'XP et de banniere (5.21) : tous les modes, a partir des resultats deja calcules, sans simulation ----------
 // Le script prive (extension) peut ajouter sa part : Tour exacte, Arene, cartes a guetter (EXT.planPrive). Sans lui : public seul.
+// 5.70 : plan d'invocation pour le script (banniere conseillee, ordre de paiement, LR utiles du ticket LR et de la boutique).
+const invocationScript = v => !v?.mesure ? { mesure: false } : { mesure: true, aRefaire: !!v.aRefaire, choix: v.choix ? { serie: v.choix.serie, index: v.choix.index, souvenir: v.choix.souvenir, carte: v.choix.carte && { nom: v.choix.carte.nom, rarete: v.choix.carte.rarete, gain: v.choix.carte.gain }, utile: v.choix.utile } : null, gemmes: v.gemmes?.verdict || 'garder', gemmesTxt: v.gemmes?.txt || '', utilesLR: (v.ticketLR?.utiles || []).map(c => c.id) };
 const planCalcule = async G => {
   const S = readJc(D('data', 'sauvegarde.json')); if (!S?.owned) return { err: 'aucune sauvegarde : ouvre le jeu avec le script, ou importe-la' };
   let prive = null; if (EXT?.planPrive) { try { prive = await EXT.planPrive({ D, readJ: readJc, S }); } catch (e) { say('plan prive : ' + e.message); } }
@@ -327,6 +329,8 @@ const ACTIONS = {
   deployerPartage: { nom: 'Mettre a jour le serveur de la base commune', cmd: ['partage-deployer.mjs'], admin: true },
   conseils: { nom: 'Conseils de cartes', cmd: ['conseils.mjs'], opts: o => ['--parties', o.parties || 'collectifs,xp,tirage,duos,marche'] },
   // 5.63 : MR des Souvenirs (7 jours apres une Transcendance) mesurees au palier vise (1 par defaut : apres ta 1re Transcendance).
+  // 5.70 : quelle banniere ouvrir (normales et Souvenirs) et valeur d'un ticket LR, avec les cartes que tu possedes.
+  invocation: { nom: 'Bannieres : quoi invoquer', cmd: ['conseils.mjs'], opts: () => ['--parties', 'invocation'] },
   souvenirs: { nom: 'Souvenirs : MR a viser', cmd: ['conseils.mjs'], opts: o => ['--parties', 'souvenirs', '--transcendance', String(Number.isInteger(+o.palier) && +o.palier >= 0 ? +o.palier : 1)] },
 };
 // Chaine complete : moteur a jour, entrainement de l'IA, puis analyse complete avec les nouveaux reglages.
@@ -352,7 +356,7 @@ function lancerEtape(action, o = {}, apres = null, chaine = null) {
   const A = ACTIONS[action]; if (!A) throw new Error('action inconnue');
   if (A.admin && !PARTAGE.identite().admin) throw new Error('reserve au PC validateur');
   const fils = Math.max(1, NCPU - Math.max(1, reglages().filsReserves)); // des fils restent libres pour le conseil en combat
-  const args = [...A.cmd, ...(A.opts ? A.opts(o) : []), ...(['tout', 'mode', 'entrainer', 'imitation', 'equipes', 'conseils', 'souvenirs', 'tour', 'cauchemar3', 'tourExact', 'comparerIA'].includes(action) ? ['--fils', String(fils)] : [])];
+  const args = [...A.cmd, ...(A.opts ? A.opts(o) : []), ...(['tout', 'mode', 'entrainer', 'imitation', 'equipes', 'conseils', 'souvenirs', 'invocation', 'tour', 'cauchemar3', 'tourExact', 'comparerIA'].includes(action) ? ['--fils', String(fils)] : [])];
   const p = spawn(process.execPath, args, { cwd: here, env: { ...process.env, KITSU_MOTEUR: here } });
   // Priorite « inactive » pour tout calcul (prive compris) : YouTube, le jeu et le conseil en combat passent devant, sans perte quand le PC est libre.
   try { os.setPriority(p.pid, os.constants.priority.PRIORITY_LOW); } catch {}
@@ -451,7 +455,7 @@ http.createServer(async (req, res) => {
     }
     // Carte qui recoit les parchemins d'XP, pour le script (le moteur du jeu n'est pas charge pour ca : noms lus dans la page).
     // suite (5.37) : 6 premieres montees du plan global (Campagne, Tour, Raid, Arene en prive), dans son ordre : poids d'XP du farm.
-    if (u.pathname === '/plan' && req.method === 'GET') { const p = await planCalcule(ENG?.G || null); return send(res, 200, p.err ? p : { t: p.t, score: p.score, cible: p.cible && { id: p.cible.id, niveau: p.cible.niveau, xp: p.cible.xp, raison: p.cible.raison }, suite: (p.cartes || []).slice(0, 6).map(c => c.ids), marche: marcheConseil(), garder: (g => g?.cartes ? { ids: g.cartes.map(c => c.id), bonus: g.bonus, palier: g.palier, gardes: g.campagne.gardes, combats: g.campagne.avecTout } : null)((() => { try { return garderCalcule(); } catch { return null; } })()) }, 'application/json', CORS); }
+    if (u.pathname === '/plan' && req.method === 'GET') { const p = await planCalcule(ENG?.G || null); return send(res, 200, p.err ? p : { t: p.t, score: p.score, cible: p.cible && { id: p.cible.id, niveau: p.cible.niveau, xp: p.cible.xp, raison: p.cible.raison }, suite: (p.cartes || []).slice(0, 6).map(c => c.ids), marche: marcheConseil(), invocation: invocationScript(p.invocation), garder: (g => g?.cartes ? { ids: g.cartes.map(c => c.id), bonus: g.bonus, palier: g.palier, gardes: g.campagne.gardes, combats: g.campagne.avecTout } : null)((() => { try { return garderCalcule(); } catch { return null; } })()) }, 'application/json', CORS); }
     if (u.pathname === '/raid' && req.method === 'POST') return send(res, 200, await raidConseil(JSON.parse(await body(req))), 'application/json', CORS);
     if (u.pathname === '/conseil' && req.method === 'POST') {
       const q = JSON.parse(await body(req));
