@@ -4,6 +4,11 @@ Les versions les plus récentes en premier. Les versions 1.x à 3.x sont résum�
 
 ---
 
+## 5.70.2
+
+- Guide des bannières : sur l'écran de révélation (cartes de dos, « Tout révéler »), le guide encadre « Tout révéler » au lieu de rester sur le texte de la bannière.
+- Écran des résultats : s'il ne reste ni multi offerte, ni 10 tickets, ni gemmes à dépenser, le guide encadre le bouton pour fermer.
+
 ## 5.70.1
 
 - Guide des bannières : sur l'écran des bannières, le script relit le plan du PC chaque minute (avant : toutes les 10 min). Une mesure « Mesurer les bannières » toute fraîche n'était donc pas vue et le guide disait « pas encore mesurée ».
